@@ -188,4 +188,9 @@ cd /home/keyhelp/www/keyhelp/dashboard-layout/goaccess
 - **GoAccess 1.12 Source Build:** Updated `install` and `goaccess-lang-runner.sh` to build and upgrade GoAccess to `1.12` with `--enable-utf8`, `--enable-geoip=mmdb`, and `--with-openssl` (removing older apt-packaged `goaccess` installations automatically).
 - **Complete Uninstall Cleanup:** Extended `uninstall` to also remove `/usr/local/etc/goaccess` left behind by source builds.
 
+### v1.0.8 (2026-11-29)
+
+- **Logrotate & Persistent Update Log History:** Added automatic `/etc/logrotate.d/goaccess-update` configuration during `./install` (daily rotation, 3 compressed archives, proper file ownership) and updated `update-goaccess.sh` to append logs instead of truncating `goaccess-update.log` on every run (with cleanup in `./uninstall` and `goaccess-update.log*` ignored in `.gitignore`).
+- **Bash Test Modernization (`[[ ... ]]`):** Refactored conditional tests from `[ ... ]` to `[[ ... ]]` across `install`, `uninstall`, `update-goaccess.sh`, and `goaccess-lang-runner.sh` to comply with Bash best-practice and SonarQube quality rules.
+
 </details>
