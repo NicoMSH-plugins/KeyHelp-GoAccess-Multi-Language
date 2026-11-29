@@ -77,8 +77,6 @@ ensure_geoip_mmdb() {
     local dl_ok=0
     if command -v curl >/dev/null 2>&1; then
       curl -fsSL --proto '=https' --tlsv1.2 --max-time 60 "$MMDB_URL" -o "$tmp_mmdb" 2>/dev/null && dl_ok=1
-    elif command -v wget >/dev/null 2>&1; then
-      wget -q --https-only --timeout=60 -O "$tmp_mmdb" "$MMDB_URL" 2>/dev/null && dl_ok=1
     fi
     if [[ "$dl_ok" -eq 1 ]] && [[ -s "$tmp_mmdb" ]] && [[ "$(stat -c%s "$tmp_mmdb" 2>/dev/null || echo 0)" -gt 1048576 ]]; then
       chmod 644 "$tmp_mmdb" 2>/dev/null || true
