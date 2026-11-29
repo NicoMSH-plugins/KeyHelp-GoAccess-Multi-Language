@@ -66,8 +66,8 @@ if [[ -f "$UPD_FILE" ]]; then
   if [[ ! -s /usr/share/GeoIP/GeoLite2-City.mmdb ]]; then
     log_upd "GeoLite2-City.mmdb fehlt – starte Download..."
     mkdir -p /usr/share/GeoIP 2>/dev/null || true
-    if curl -fsSL --max-time 90 "https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-City.mmdb" -o /usr/share/GeoIP/GeoLite2-City.mmdb.tmp.$$ 2>/dev/null \
-      && [ -s /usr/share/GeoIP/GeoLite2-City.mmdb.tmp.$$ ] \
+    if curl -fsSL --proto '=https' --tlsv1.2 --max-time 90 "https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-City.mmdb" -o /usr/share/GeoIP/GeoLite2-City.mmdb.tmp.$$ 2>/dev/null \
+      && [[ -s /usr/share/GeoIP/GeoLite2-City.mmdb.tmp.$$ ]] \
       && chmod 644 /usr/share/GeoIP/GeoLite2-City.mmdb.tmp.$$ \
       && mv -f /usr/share/GeoIP/GeoLite2-City.mmdb.tmp.$$ /usr/share/GeoIP/GeoLite2-City.mmdb; then
       log_upd "GeoLite2-City.mmdb erfolgreich installiert"
@@ -108,7 +108,7 @@ if [[ -f "$UPD_FILE" ]]; then
         apt-get install -y -qq $MISSING_PKGS >/dev/null 2>&1 || true
       fi
       tmp_build=$(mktemp -d /tmp/goaccess-build.XXXXXX)
-      if curl -fsSL --max-time 120 "https://tar.goaccess.io/goaccess-${GA_TARGET_VER}.tar.gz" -o "${tmp_build}/goaccess-${GA_TARGET_VER}.tar.gz" 2>/dev/null; then
+      if curl -fsSL --proto '=https' --tlsv1.2 --max-time 120 "https://tar.goaccess.io/goaccess-${GA_TARGET_VER}.tar.gz" -o "${tmp_build}/goaccess-${GA_TARGET_VER}.tar.gz" 2>/dev/null; then
         tar -xzf "${tmp_build}/goaccess-${GA_TARGET_VER}.tar.gz" -C "${tmp_build}" 2>/dev/null
         cd "${tmp_build}/goaccess-${GA_TARGET_VER}" && ./configure --enable-utf8 --enable-geoip=mmdb --with-openssl >/dev/null 2>&1 && make -j"$(nproc)" >/dev/null 2>&1 && make install >/dev/null 2>&1
       fi

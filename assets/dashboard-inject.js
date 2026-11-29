@@ -438,14 +438,14 @@ function waitForRunnerFinish(sub, maxWaitMs) {
     return String(str || '')
       .replace(/\*\*([^*]+)\*\*/g, '$1')
       .replace(/`([^`]+)`/g, '$1')
-      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/\[([^\]]+)\]\(([^()\s]+)\)/g, '$1')
       .trim();
   }
 
   function parseReadmeChangelog(mdText) {
     const entries = [];
     if (!mdText) return entries;
-    const sectionMatch = mdText.match(/##\s+Changelog[\s\S]*?(?:<details>[\s\S]*?)?([\s\S]*?)(?:<\/details>|$)/i);
+    const sectionMatch = mdText.match(/##\s+Changelog\b[^\n]*\n([\s\S]*?)(?=\n##\s+|\n<details>|$)/i);
     const scope = sectionMatch ? (sectionMatch[1] || sectionMatch[0]) : mdText;
     const lines = scope.split(/\r?\n/);
     let current = null;
@@ -471,9 +471,9 @@ function waitForRunnerFinish(sub, maxWaitMs) {
       const bullet = line.match(/^[-*]\s+(.+)/);
       if (bullet) {
         const rawItem = bullet[1].trim();
-        const boldColon = rawItem.match(/^\*\*([^*]+?)\*\*:\s*(.+)$/);
+        const boldColon = rawItem.match(/^\*\*([^*]+)\*\*:\s*(\S.*)$/);
         const cleaned = cleanInlineMd(rawItem);
-        const plainColon = !boldColon ? cleaned.match(/^([^:]{2,80}):\s+(.+)$/) : null;
+        const plainColon = !boldColon ? cleaned.match(/^([^:\r\n]{2,80}):\s+(\S.*)$/) : null;
         if (boldColon) {
           current.items.push({
             title: cleanInlineMd(boldColon[1]),
