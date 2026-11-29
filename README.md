@@ -193,4 +193,9 @@ cd /home/keyhelp/www/keyhelp/dashboard-layout/goaccess
 - **Logrotate & Persistent Update Log History:** Added automatic `/etc/logrotate.d/goaccess-update` configuration during `./install` (daily rotation, 3 compressed archives, proper file ownership) and updated `update-goaccess.sh` to append logs instead of truncating `goaccess-update.log` on every run (with cleanup in `./uninstall` and `goaccess-update.log*` ignored in `.gitignore`).
 - **Bash Test Modernization (`[[ ... ]]`):** Refactored conditional tests from `[ ... ]` to `[[ ... ]]` across `install`, `uninstall`, `update-goaccess.sh`, and `goaccess-lang-runner.sh` to comply with Bash best-practice and SonarQube quality rules.
 
+
+### v1.0.9 (2026-11-29)
+
+- **Multi-User Path & Logrotate Refactoring:** Removed remaining hardcoded user and domain paths from `gen-lang.php`, `goaccess-lang-runner.sh`, and `install` so progress polling, auto-update file/log synchronization, and `/etc/logrotate.d/goaccess-update` rules are generated dynamically for all configured `*.conf` users.
+- **Language Switcher Permission & Progress Reliability:** Fixed `.lang_request` and `.gen_progress` ownership and file mode handling (`0664` / `0660` instead of `0666`) across PHP and the systemd path runner so language switching works cleanly without permission errors.
 </details>
