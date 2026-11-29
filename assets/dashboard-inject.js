@@ -471,16 +471,23 @@ function waitForRunnerFinish(sub, maxWaitMs) {
       const bullet = line.match(/^[-*]\s+(.+)/);
       if (bullet) {
         const rawItem = bullet[1].trim();
-        const boldSplit = rawItem.match(/^\*\*([^*]+)\*\*:\s*(.+)$/);
-        if (boldSplit) {
+        const boldColon = rawItem.match(/^\*\*([^*]+?)\*\*:\s*(.+)$/);
+        const cleaned = cleanInlineMd(rawItem);
+        const plainColon = !boldColon ? cleaned.match(/^([^:]{2,80}):\s+(.+)$/) : null;
+        if (boldColon) {
           current.items.push({
-            title: cleanInlineMd(boldSplit[1]),
-            detail: cleanInlineMd(boldSplit[2])
+            title: cleanInlineMd(boldColon[1]),
+            detail: cleanInlineMd(boldColon[2])
+          });
+        } else if (plainColon) {
+          current.items.push({
+            title: plainColon[1].trim(),
+            detail: plainColon[2].trim()
           });
         } else {
           current.items.push({
             title: '',
-            detail: cleanInlineMd(rawItem)
+            detail: cleaned
           });
         }
       }
