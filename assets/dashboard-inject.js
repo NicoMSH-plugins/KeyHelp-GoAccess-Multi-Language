@@ -430,30 +430,368 @@ function waitForRunnerFinish(sub, maxWaitMs) {
       });
   }
 
+  const readmeRawUrl = 'https://raw.githubusercontent.com/NicoMSH-plugins/KeyHelp-GoAccess-Multi-Language/main/README.md';
+  let latestChangelog = [];
+  let activeTooltipEl = null;
+
+  function cleanInlineMd(str) {
+    return String(str || '')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .trim();
+  }
+
+  function parseReadmeChangelog(mdText) {
+    const entries = [];
+    if (!mdText) return entries;
+    const sectionMatch = mdText.match(/##\s+Changelog[\s\S]*?(?:<details>[\s\S]*?)?([\s\S]*?)(?:<\/details>|$)/i);
+    const scope = sectionMatch ? (sectionMatch[1] || sectionMatch[0]) : mdText;
+    const lines = scope.split(/\r?\n/);
+    let current = null;
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      const hdr = line.match(/^###\s+v?([0-9]+(?:\.[0-9]+)+)(?:\s*\(([^)]+)\))?/i);
+      if (hdr) {
+        if (current) entries.push(current);
+        current = {
+          version: hdr[1].trim(),
+          date: (hdr[2] || '').trim(),
+          items: []
+        };
+        continue;
+      }
+      if (!current) continue;
+      if (/^##+\s+/.test(line) || line === '<details>' || line === '</details>' || line === '---') {
+        entries.push(current);
+        current = null;
+        continue;
+      }
+      const bullet = line.match(/^[-*]\s+(.+)/);
+      if (bullet) {
+        const rawItem = bullet[1].trim();
+        const boldSplit = rawItem.match(/^\*\*([^*]+)\*\*:\s*(.+)$/);
+        if (boldSplit) {
+          current.items.push({
+            title: cleanInlineMd(boldSplit[1]),
+            detail: cleanInlineMd(boldSplit[2])
+          });
+        } else {
+          current.items.push({
+            title: '',
+            detail: cleanInlineMd(rawItem)
+          });
+        }
+      }
+    }
+    if (current) entries.push(current);
+    return entries.sort((a, b) => (isNewer(a.version, b.version) ? -1 : isNewer(b.version, a.version) ? 1 : 0));
+  }
+
+  function hideUpdateTooltip() {
+    if (activeTooltipEl && activeTooltipEl.parentNode) {
+      activeTooltipEl.parentNode.removeChild(activeTooltipEl);
+    }
+    activeTooltipEl = null;
+  }
+
+  function showUpdateTooltip(anchorBtn, targetVer) {
+    hideUpdateTooltip();
+    if (!anchorBtn) return;
+
+    const match = latestChangelog.find(e => e.version === targetVer) || latestChangelog[0] || null;
+    const tip = document.createElement('div');
+    tip.id = 'custom-update-tooltip';
+    tip.style.cssText = [
+      'position:fixed',
+      'z-index:100000',
+      'width:310px',
+      'max-width:calc(100vw - 24px)',
+      'background:#0f172a',
+      'border:1px solid rgba(56,189,248,0.45)',
+      'border-radius:10px',
+      'padding:10px 12px',
+      'box-shadow:0 12px 30px rgba(0,0,0,0.55)',
+      'color:#e2e8f0',
+      'font-size:12px',
+      'line-height:1.45',
+      'pointer-events:none'
+    ].join(';');
+
+    const title = document.createElement('div');
+    title.style.cssText = 'font-weight:700;color:#7dd3fc;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px;';
+    const headingVer = match ? `v${match.version}` : `v${targetVer}`;
+    title.textContent = isGerman ? `Neu in ${headingVer}` : `New in ${headingVer}`;
+    if (match && match.date) {
+      const dt = document.createElement('span');
+      dt.style.cssText = 'font-weight:500;color:#94a3b8;font-size:11px;';
+      dt.textContent = match.date;
+      title.appendChild(dt);
+    }
+    tip.appendChild(title);
+
+    if (match && match.items.length > 0) {
+      const ul = document.createElement('ul');
+      ul.style.cssText = 'margin:0;padding-left:15px;display:flex;flex-direction:column;gap:5px;';
+      match.items.forEach(it => {
+        const li = document.createElement('li');
+        if (it.title) {
+          const b = document.createElement('strong');
+          b.style.color = '#f8fafc';
+          b.textContent = it.title + ': ';
+          li.appendChild(b);
+        }
+        li.appendChild(document.createTextNode(it.detail));
+        ul.appendChild(li);
+      });
+      tip.appendChild(ul);
+    } else {
+      const empty = document.createElement('div');
+      empty.style.color = '#94a3b8';
+      empty.textContent = isGerman
+        ? 'Details folgen im Changelog der README.'
+        : 'Details will appear in the README changelog.';
+      tip.appendChild(empty);
+    }
+
+    document.body.appendChild(tip);
+    activeTooltipEl = tip;
+
+    const rect = anchorBtn.getBoundingClientRect();
+    const tipRect = tip.getBoundingClientRect();
+    let left = rect.right + 10;
+    if (left + tipRect.width > window.innerWidth - 12) {
+      left = Math.max(12, rect.left - tipRect.width - 10);
+    }
+    if (rect.left + tipRect.width <= window.innerWidth - 12 && rect.right + tipRect.width > window.innerWidth - 12) {
+      left = Math.max(12, Math.min(rect.left, window.innerWidth - tipRect.width - 12));
+    }
+    let top = rect.top + (rect.height / 2) - (tipRect.height / 2);
+    if (top < 12) top = 12;
+    if (top + tipRect.height > window.innerHeight - 12) {
+      top = Math.max(12, window.innerHeight - tipRect.height - 12);
+    }
+    tip.style.left = Math.round(left) + 'px';
+    tip.style.top = Math.round(top) + 'px';
+  }
+
+  function openHistoryModal() {
+    const existing = document.getElementById('custom-changelog-modal');
+    if (existing) existing.remove();
+    hideUpdateTooltip();
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'custom-changelog-modal';
+    backdrop.style.cssText = [
+      'position:fixed',
+      'inset:0',
+      'z-index:100001',
+      'background:rgba(2,6,23,0.76)',
+      'backdrop-filter:blur(3px)',
+      'display:flex',
+      'align-items:center',
+      'justify-content:center',
+      'padding:16px'
+    ].join(';');
+
+    const dialog = document.createElement('div');
+    dialog.style.cssText = [
+      'width:100%',
+      'max-width:660px',
+      'max-height:82vh',
+      'background:#0f172a',
+      'border:1px solid #24324a',
+      'border-radius:12px',
+      'box-shadow:0 24px 60px rgba(0,0,0,0.65)',
+      'display:flex',
+      'flex-direction:column',
+      'overflow:hidden',
+      'color:#e2e8f0'
+    ].join(';');
+
+    const header = document.createElement('div');
+    header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #1e293b;background:#111c33;';
+
+    const hTitle = document.createElement('div');
+    hTitle.style.cssText = 'font-size:15px;font-weight:700;color:#f8fafc;';
+    hTitle.textContent = isGerman ? 'Versionshistorie & Changelog' : 'Version History & Changelog';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = '×';
+    closeBtn.setAttribute('aria-label', isGerman ? 'Schließen' : 'Close');
+    closeBtn.style.cssText = 'background:transparent;border:1px solid #334155;color:#cbd5e1;width:30px;height:30px;border-radius:8px;font-size:18px;line-height:1;cursor:pointer;';
+
+    function closeModal() {
+      document.removeEventListener('keydown', onKey);
+      backdrop.remove();
+    }
+    function onKey(ev) {
+      if (ev.key === 'Escape') closeModal();
+    }
+    closeBtn.addEventListener('click', closeModal);
+    backdrop.addEventListener('click', (ev) => {
+      if (ev.target === backdrop) closeModal();
+    });
+    document.addEventListener('keydown', onKey);
+
+    header.appendChild(hTitle);
+    header.appendChild(closeBtn);
+
+    const body = document.createElement('div');
+    body.style.cssText = 'padding:16px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;';
+
+    if (!latestChangelog || latestChangelog.length === 0) {
+      const emptyBox = document.createElement('div');
+      emptyBox.style.cssText = 'padding:18px;border-radius:10px;background:#162036;color:#94a3b8;font-size:13px;text-align:center;';
+      emptyBox.textContent = isGerman
+        ? 'Keine Changelog-Einträge gefunden.'
+        : 'No changelog entries found.';
+      body.appendChild(emptyBox);
+    } else {
+      latestChangelog.forEach(entry => {
+        const isCurrent = parseVer(entry.version).join('.') === parseVer(currentVer).join('.');
+        const card = document.createElement('div');
+        card.style.cssText = [
+          'padding:12px 14px',
+          'border-radius:10px',
+          'background:#131d33',
+          isCurrent ? 'border:1px solid rgba(56,189,248,0.5)' : 'border:1px solid #1e293b'
+        ].join(';');
+
+        const topRow = document.createElement('div');
+        topRow.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;';
+
+        const leftMeta = document.createElement('div');
+        leftMeta.style.cssText = 'display:flex;align-items:center;gap:8px;';
+
+        const vTag = document.createElement('span');
+        vTag.style.cssText = 'font-weight:700;font-size:13.5px;color:#7dd3fc;';
+        vTag.textContent = 'v' + entry.version;
+        leftMeta.appendChild(vTag);
+
+        if (isCurrent) {
+          const badge = document.createElement('span');
+          badge.style.cssText = 'font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;background:rgba(56,189,248,0.16);color:#7dd3fc;border:1px solid rgba(56,189,248,0.35);';
+          badge.textContent = isGerman ? 'Installiert' : 'Installed';
+          leftMeta.appendChild(badge);
+        }
+
+        topRow.appendChild(leftMeta);
+
+        if (entry.date) {
+          const dTag = document.createElement('span');
+          dTag.style.cssText = 'font-size:12px;color:#94a3b8;';
+          dTag.textContent = entry.date;
+          topRow.appendChild(dTag);
+        }
+        card.appendChild(topRow);
+
+        const list = document.createElement('ul');
+        list.style.cssText = 'margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;line-height:1.45;color:#cbd5e1;';
+        entry.items.forEach(it => {
+          const li = document.createElement('li');
+          if (it.title) {
+            const strong = document.createElement('strong');
+            strong.style.color = '#f8fafc';
+            strong.textContent = it.title + ': ';
+            li.appendChild(strong);
+          }
+          li.appendChild(document.createTextNode(it.detail));
+          list.appendChild(li);
+        });
+        card.appendChild(list);
+        body.appendChild(card);
+      });
+    }
+
+    dialog.appendChild(header);
+    dialog.appendChild(body);
+    backdrop.appendChild(dialog);
+    document.body.appendChild(backdrop);
+  }
+
+  function makeVersionTrigger() {
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.title = isGerman ? 'Versionshistorie anzeigen' : 'Show version history';
+    trigger.style.cssText = [
+      'display:inline-flex',
+      'align-items:center',
+      'justify-content:center',
+      'gap:5px',
+      'width:100%',
+      'background:transparent',
+      'border:none',
+      'color:#94a3b8',
+      'font-size:11.5px',
+      'line-height:1.35',
+      'padding:2px 4px',
+      'border-radius:6px',
+      'cursor:pointer'
+    ].join(';');
+    trigger.addEventListener('mouseenter', () => { trigger.style.color = '#e2e8f0'; });
+    trigger.addEventListener('mouseleave', () => { trigger.style.color = '#94a3b8'; });
+    trigger.addEventListener('click', openHistoryModal);
+    return trigger;
+  }
+
   function renderVersion(remoteVer) {
     const cleanRemote = String(remoteVer || '').trim().replace(/^v/i, '');
+    box.textContent = '';
+
     if (cleanRemote && isNewer(cleanRemote, currentVer)) {
       const btnText = isGerman
         ? `Update auf v${cleanRemote}`
         : `Update to v${cleanRemote}`;
-      box.textContent = '';
 
-        const verLabel = document.createElement('div');
-        verLabel.style.marginBottom = '4px';
-        verLabel.textContent = `v${currentVer} → v${cleanRemote}`;
+      const verLabel = makeVersionTrigger();
+      verLabel.style.marginBottom = '4px';
+      verLabel.textContent = `v${currentVer} → v${cleanRemote}`;
 
-        const updBtn = document.createElement('button');
-        updBtn.type = 'button';
-        updBtn.id = 'custom-update-btn';
-        updBtn.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:7px 10px;border-radius:8px;background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.45);color:#7dd3fc;font-size:12px;font-weight:600;cursor:pointer;';
-        updBtn.textContent = btnText;
-      if (updBtn) updBtn.addEventListener('click', () => triggerSelfUpdate(updBtn, cleanRemote));
+      const updBtn = document.createElement('button');
+      updBtn.type = 'button';
+      updBtn.id = 'custom-update-btn';
+      updBtn.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:7px 10px;border-radius:8px;background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.45);color:#7dd3fc;font-size:12px;font-weight:600;cursor:pointer;';
+      updBtn.textContent = btnText;
+      updBtn.addEventListener('mouseenter', () => showUpdateTooltip(updBtn, cleanRemote));
+      updBtn.addEventListener('focus', () => showUpdateTooltip(updBtn, cleanRemote));
+      updBtn.addEventListener('mouseleave', hideUpdateTooltip);
+      updBtn.addEventListener('blur', hideUpdateTooltip);
+      updBtn.addEventListener('click', () => {
+        hideUpdateTooltip();
+        triggerSelfUpdate(updBtn, cleanRemote);
+      });
 
-        box.appendChild(verLabel);
-        box.appendChild(updBtn);
+      box.appendChild(verLabel);
+      box.appendChild(updBtn);
     } else {
-      box.textContent = isGerman ? `v${currentVer} · Aktuell` : `v${currentVer} · Up to date`;
+      const statusTrigger = makeVersionTrigger();
+      statusTrigger.textContent = isGerman ? `v${currentVer} · Aktuell` : `v${currentVer} · Up to date`;
+      box.appendChild(statusTrigger);
     }
+  }
+
+  function saveCache(ver, changelog) {
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), ver, changelog }));
+    } catch (_) {}
+  }
+
+  function fetchReadmeAndApply(ver) {
+    return fetch(readmeRawUrl, { cache: 'no-store' })
+      .then(r => (r.ok ? r.text() : ''))
+      .then(md => {
+        const parsed = parseReadmeChangelog(md);
+        if (parsed.length > 0) {
+          latestChangelog = parsed;
+        }
+        saveCache(ver, latestChangelog);
+      })
+      .catch(() => {
+        saveCache(ver, latestChangelog);
+      });
   }
 
   try {
@@ -461,7 +799,13 @@ function waitForRunnerFinish(sub, maxWaitMs) {
     if (cachedRaw) {
       const cached = JSON.parse(cachedRaw);
       if (cached && cached.ts && (Date.now() - cached.ts) < ttlMs && cached.ver) {
+        if (Array.isArray(cached.changelog) && cached.changelog.length > 0) {
+          latestChangelog = cached.changelog;
+          renderVersion(cached.ver);
+          return;
+        }
         renderVersion(cached.ver);
+        void fetchReadmeAndApply(cached.ver);
         return;
       }
     }
@@ -472,12 +816,14 @@ function waitForRunnerFinish(sub, maxWaitMs) {
     .then(txt => {
       const ver = txt.trim().replace(/^v/i, '');
       if (!ver) return;
-      try {
-        localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), ver }));
-      } catch (_) {}
       renderVersion(ver);
+      void fetchReadmeAndApply(ver);
     })
     .catch(() => {
-      box.textContent = `v${currentVer}`;
+      const statusTrigger = makeVersionTrigger();
+      statusTrigger.textContent = `v${currentVer}`;
+      box.textContent = '';
+      box.appendChild(statusTrigger);
+      void fetchReadmeAndApply(currentVer);
     });
 })();
