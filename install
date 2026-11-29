@@ -563,8 +563,17 @@ cat <<'LOGROT_EOF' > /etc/logrotate.d/goaccess-update
     create 0664 keyhelp keyhelp
 }
 
-/var/lib/goaccess-db/*/goaccess-update.log {
-    su nicoweb nicoweb
+LOGROT_EOF
+for _cf in "${SCRIPT_DIR}"/*.conf; do
+  [[ -f "$_cf" ]] || continue
+  _u=$(sed -n 's/^KH_USER="\?\([^"]*\)"\?$/\1/p' "$_cf" | head -n1)
+  _db=$(sed -n 's/^DB_BASE="\?\([^"]*\)"\?$/\1/p' "$_cf" | head -n1)
+  [[ -n "$_u" ]] || continue
+  _db="${_db:-/var/lib/goaccess-db/${_u}}"
+  cat >> /etc/logrotate.d/goaccess-update <<USER_LOGROT_EOF
+
+${_db}/goaccess-update.log {
+    su ${_u} ${_u}
     daily
     rotate 3
     compress
@@ -572,9 +581,10 @@ cat <<'LOGROT_EOF' > /etc/logrotate.d/goaccess-update
     missingok
     notifempty
     copytruncate
-    create 0644 nicoweb nicoweb
+    create 0644 ${_u} ${_u}
 }
-LOGROT_EOF
+USER_LOGROT_EOF
+done
 chmod 0644 /etc/logrotate.d/goaccess-update 2>/dev/null || true
 
 sleep 3

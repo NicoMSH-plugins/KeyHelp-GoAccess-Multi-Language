@@ -60,12 +60,15 @@ if (is_readable($confFile)) {
 }
 
 if (($_GET['action'] ?? '') === 'status') {
-    $candidates = [
-        rtrim($dbBase ?? '/var/lib/goaccess-db', '/') . '/nicoweb/.gen_progress',
-        rtrim($dbBase ?? '/var/lib/goaccess-db', '/') . '/.gen_progress',
-        '/var/lib/goaccess-db/nicoweb/.gen_progress',
-        '/var/lib/goaccess-db/.gen_progress',
-    ];
+    $baseTrim = rtrim($dbBase ?? '/var/lib/goaccess-db', '/');
+    $candidates = [];
+    foreach ([$baseTrim, '/var/lib/goaccess-db'] as $bDir) {
+        foreach ((glob($bDir . '/*', GLOB_ONLYDIR) ?: []) as $uDir) {
+            $candidates[] = $uDir . '/.gen_progress';
+        }
+        $candidates[] = $bDir . '/.gen_progress';
+    }
+    $candidates = array_values(array_unique($candidates));
     $prog = ['pct' => 0, 'mb' => 0.0, 'domain' => '', 'done' => 0, 'total' => 12, 'running' => false];
     foreach ($candidates as $pf) {
         if (is_readable($pf)) {

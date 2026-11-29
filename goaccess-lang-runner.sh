@@ -17,25 +17,36 @@ write_runner_progress() {
   local p_mb="${6:-0.0}"
   printf '{"pct":%s,"mb":%s,"domain":"%s","done":%s,"total":%s,"running":%s}\n'     "$p_pct" "$p_mb" "$p_dom" "$p_done" "$p_total" "$p_running" > "$PROG_FILE"
   chmod 0664 "$PROG_FILE" 2>/dev/null || true
-  mkdir -p "${DB_BASE}/nicoweb" 2>/dev/null || true
-  cp -f "$PROG_FILE" "${DB_BASE}/nicoweb/.gen_progress" 2>/dev/null || true
-  chmod 0664 "${DB_BASE}/nicoweb/.gen_progress" 2>/dev/null || true
+  local u_dir
+  for u_dir in "${DB_BASE}"/*; do
+    [[ -d "$u_dir" ]] || continue
+    cp -f "$PROG_FILE" "${u_dir}/.gen_progress" 2>/dev/null || true
+    chmod 0664 "${u_dir}/.gen_progress" 2>/dev/null || true
+  done
 }
 
 UPD_FILE="${DB_BASE}/.update_request"
 if [[ -f "$UPD_FILE" ]]; then
-  REPO_LOG="/home/keyhelp/www/keyhelp/dashboard-layout/goaccess/goaccess-update.log"
-  USER_LOG="${DB_BASE}/nicoweb/goaccess-update.log"
-  mkdir -p "$(dirname "$USER_LOG")" 2>/dev/null || true
+  REPO_DIR="/home/keyhelp/www/keyhelp/dashboard-layout/goaccess"
+  REPO_LOG="${REPO_DIR}/goaccess-update.log"
   UPD_TMP=$(mktemp /tmp/goaccess-autoupdate.XXXXXX)
 
   log_upd() {
-    local line
+    local line cf u_name u_db u_log
     line=$(printf '[%s] [AUTO-UPDATE] %s' "$(date '+%Y-%m-%d %H:%M:%S')" "$1")
     printf '%s\n' "$line" >> "$UPD_TMP"
     printf '%s\n' "$line" >> "$REPO_LOG" 2>/dev/null || true
-    printf '%s\n' "$line" >> "$USER_LOG" 2>/dev/null || true
-    chown nicoweb:nicoweb "$USER_LOG" 2>/dev/null || true
+    for cf in "${REPO_DIR}"/*.conf; do
+      [[ -f "$cf" ]] || continue
+      u_name=$(sed -n 's/^KH_USER="\?\([^"]*\)"\?$/\1/p' "$cf" | head -n1)
+      u_db=$(sed -n 's/^DB_BASE="\?\([^"]*\)"\?$/\1/p' "$cf" | head -n1)
+      [[ -n "$u_name" ]] || continue
+      u_db="${u_db:-${DB_BASE}/${u_name}}"
+      u_log="${u_db}/goaccess-update.log"
+      mkdir -p "$u_db" 2>/dev/null || true
+      printf '%s\n' "$line" >> "$u_log" 2>/dev/null || true
+      chown "${u_name}:${u_name}" "$u_log" 2>/dev/null || true
+    done
   }
 
   log_upd "Starte automatisches Update (Trigger: ${UPD_FILE})"
@@ -51,14 +62,23 @@ if [[ -f "$UPD_FILE" ]]; then
   cp -f /home/keyhelp/www/keyhelp/dashboard-layout/goaccess/update-goaccess.sh /usr/local/bin/update-goaccess.sh 2>/dev/null || true
   cp -f /home/keyhelp/www/keyhelp/dashboard-layout/goaccess/goaccess-lang-runner.sh /usr/local/bin/goaccess-lang-runner.sh 2>/dev/null || true
   chmod +x /usr/local/bin/update-goaccess.sh /usr/local/bin/goaccess-lang-runner.sh 2>/dev/null || true
-  if [[ -d /home/users/nicoweb/www/stats.uaena.info ]]; then
-    for f in gen-lang.php login.php log-view.php; do
-      [[ -f "/home/keyhelp/www/keyhelp/dashboard-layout/goaccess/${f}" ]] && cp -f "/home/keyhelp/www/keyhelp/dashboard-layout/goaccess/${f}" "/home/users/nicoweb/www/stats.uaena.info/${f}"
-    done
-    chown -R nicoweb:nicoweb /home/users/nicoweb/www/stats.uaena.info/login.php /home/users/nicoweb/www/stats.uaena.info/log-view.php /home/users/nicoweb/www/stats.uaena.info/gen-lang.php 2>/dev/null || true
-    [[ -f /home/users/nicoweb/www/stats.uaena.info/.htpasswd ]] && chmod 0640 /home/users/nicoweb/www/stats.uaena.info/.htpasswd 2>/dev/null || true
-    [[ -f /home/users/nicoweb/www/stats.uaena.info/login.php ]] && chmod 0640 /home/users/nicoweb/www/stats.uaena.info/login.php 2>/dev/null || true
-  fi
+  for cf in "${REPO_DIR}"/*.conf; do
+    [[ -f "$cf" ]] || continue
+    u_name=$(sed -n 's/^KH_USER="\?\([^"]*\)"\?$/\1/p' "$cf" | head -n1)
+    s_dom=$(sed -n 's/^STATS_DOMAIN="\?\([^"]*\)"\?$/\1/p' "$cf" | head -n1)
+    o_dir=$(sed -n 's/^OUT_DIR="\?\([^"]*\)"\?$/\1/p' "$cf" | head -n1)
+    [[ -n "$u_name" ]] || continue
+    o_dir="${o_dir:-/home/users/${u_name}/www/${s_dom}}"
+    if [[ -d "$o_dir" ]]; then
+      for f in gen-lang.php login.php log-view.php; do
+        [[ -f "${REPO_DIR}/${f}" ]] && cp -f "${REPO_DIR}/${f}" "${o_dir}/${f}"
+      done
+      chown "${u_name}:${u_name}" "${o_dir}/login.php" "${o_dir}/log-view.php" "${o_dir}/gen-lang.php" 2>/dev/null || true
+      [[ -f "${o_dir}/.htpasswd" ]] && chmod 0640 "${o_dir}/.htpasswd" 2>/dev/null || true
+      [[ -f "${o_dir}/login.php" ]] && chmod 0640 "${o_dir}/login.php" 2>/dev/null || true
+      [[ -f "${o_dir}/log-view.php" ]] && chmod 0640 "${o_dir}/log-view.php" 2>/dev/null || true
+    fi
+  done
   [[ -f /home/keyhelp/www/keyhelp/dashboard-layout/goaccess/VERSION ]] && cp -f /home/keyhelp/www/keyhelp/dashboard-layout/goaccess/VERSION /usr/local/bin/VERSION 2>/dev/null || true
   NEW_VER=$(cat /usr/local/bin/VERSION 2>/dev/null || echo "unbekannt")
   log_upd "Dateien & VERSION (${NEW_VER}) synchronisiert"
@@ -134,9 +154,18 @@ if [[ -f "$UPD_FILE" ]]; then
     cat "$UPD_TMP"
     printf '[%s] [AUTO-UPDATE] Automatisches Update komplett abgeschlossen\n' "$(date '+%Y-%m-%d %H:%M:%S')"
   } >> "$REPO_LOG" 2>/dev/null || true
-  cp -f "$REPO_LOG" "$USER_LOG" 2>/dev/null || true
-  chown nicoweb:nicoweb "$USER_LOG" 2>/dev/null || true
-  chmod 0644 "$USER_LOG" 2>/dev/null || true
+  for cf in "${REPO_DIR}"/*.conf; do
+    [[ -f "$cf" ]] || continue
+    u_name=$(sed -n 's/^KH_USER="\?\([^"]*\)"\?$/\1/p' "$cf" | head -n1)
+    u_db=$(sed -n 's/^DB_BASE="\?\([^"]*\)"\?$/\1/p' "$cf" | head -n1)
+    [[ -n "$u_name" ]] || continue
+    u_db="${u_db:-${DB_BASE}/${u_name}}"
+    u_log="${u_db}/goaccess-update.log"
+    mkdir -p "$u_db" 2>/dev/null || true
+    cp -f "$REPO_LOG" "$u_log" 2>/dev/null || true
+    chown "${u_name}:${u_name}" "$u_log" 2>/dev/null || true
+    chmod 0644 "$u_log" 2>/dev/null || true
+  done
   rm -f "$UPD_TMP"
 
   write_runner_progress 100 "Fertig" 1 1 false "0.0"
