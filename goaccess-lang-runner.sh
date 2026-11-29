@@ -1,6 +1,6 @@
 #!/bin/bash
 DB_BASE="/var/lib/goaccess-db"
-[ -r /etc/goaccess-dashboard.conf ] && source /etc/goaccess-dashboard.conf
+[[ -r /etc/goaccess-dashboard.conf ]] && source /etc/goaccess-dashboard.conf
 REQ_FILE="${DB_BASE}/.lang_request"
 LOCK_FILE="${DB_BASE}/.lang_runner.lock"
 PROG_FILE="${DB_BASE}/.gen_progress"
@@ -23,7 +23,7 @@ write_runner_progress() {
 }
 
 UPD_FILE="${DB_BASE}/.update_request"
-if [ -f "$UPD_FILE" ]; then
+if [[ -f "$UPD_FILE" ]]; then
   REPO_LOG="/home/keyhelp/www/keyhelp/dashboard-layout/goaccess/goaccess-update.log"
   USER_LOG="${DB_BASE}/nicoweb/goaccess-update.log"
   mkdir -p "$(dirname "$USER_LOG")" 2>/dev/null || true
@@ -51,19 +51,19 @@ if [ -f "$UPD_FILE" ]; then
   cp -f /home/keyhelp/www/keyhelp/dashboard-layout/goaccess/update-goaccess.sh /usr/local/bin/update-goaccess.sh 2>/dev/null || true
   cp -f /home/keyhelp/www/keyhelp/dashboard-layout/goaccess/goaccess-lang-runner.sh /usr/local/bin/goaccess-lang-runner.sh 2>/dev/null || true
   chmod +x /usr/local/bin/update-goaccess.sh /usr/local/bin/goaccess-lang-runner.sh 2>/dev/null || true
-  if [ -d /home/users/nicoweb/www/stats.uaena.info ]; then
+  if [[ -d /home/users/nicoweb/www/stats.uaena.info ]]; then
     for f in gen-lang.php login.php log-view.php; do
-      [ -f "/home/keyhelp/www/keyhelp/dashboard-layout/goaccess/${f}" ] && cp -f "/home/keyhelp/www/keyhelp/dashboard-layout/goaccess/${f}" "/home/users/nicoweb/www/stats.uaena.info/${f}"
+      [[ -f "/home/keyhelp/www/keyhelp/dashboard-layout/goaccess/${f}" ]] && cp -f "/home/keyhelp/www/keyhelp/dashboard-layout/goaccess/${f}" "/home/users/nicoweb/www/stats.uaena.info/${f}"
     done
     chown -R nicoweb:nicoweb /home/users/nicoweb/www/stats.uaena.info/login.php /home/users/nicoweb/www/stats.uaena.info/log-view.php /home/users/nicoweb/www/stats.uaena.info/gen-lang.php 2>/dev/null || true
-    [ -f /home/users/nicoweb/www/stats.uaena.info/.htpasswd ] && chmod 0640 /home/users/nicoweb/www/stats.uaena.info/.htpasswd 2>/dev/null || true
-    [ -f /home/users/nicoweb/www/stats.uaena.info/login.php ] && chmod 0640 /home/users/nicoweb/www/stats.uaena.info/login.php 2>/dev/null || true
+    [[ -f /home/users/nicoweb/www/stats.uaena.info/.htpasswd ]] && chmod 0640 /home/users/nicoweb/www/stats.uaena.info/.htpasswd 2>/dev/null || true
+    [[ -f /home/users/nicoweb/www/stats.uaena.info/login.php ]] && chmod 0640 /home/users/nicoweb/www/stats.uaena.info/login.php 2>/dev/null || true
   fi
-  [ -f /home/keyhelp/www/keyhelp/dashboard-layout/goaccess/VERSION ] && cp -f /home/keyhelp/www/keyhelp/dashboard-layout/goaccess/VERSION /usr/local/bin/VERSION 2>/dev/null || true
+  [[ -f /home/keyhelp/www/keyhelp/dashboard-layout/goaccess/VERSION ]] && cp -f /home/keyhelp/www/keyhelp/dashboard-layout/goaccess/VERSION /usr/local/bin/VERSION 2>/dev/null || true
   NEW_VER=$(cat /usr/local/bin/VERSION 2>/dev/null || echo "unbekannt")
   log_upd "Dateien & VERSION (${NEW_VER}) synchronisiert"
 
-  if [ ! -s /usr/share/GeoIP/GeoLite2-City.mmdb ]; then
+  if [[ ! -s /usr/share/GeoIP/GeoLite2-City.mmdb ]]; then
     log_upd "GeoLite2-City.mmdb fehlt – starte Download..."
     mkdir -p /usr/share/GeoIP 2>/dev/null || true
     if curl -fsSL --max-time 90 "https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-City.mmdb" -o /usr/share/GeoIP/GeoLite2-City.mmdb.tmp.$$ 2>/dev/null \
@@ -84,11 +84,11 @@ if [ -f "$UPD_FILE" ]; then
   GA_MAJOR=$(printf '%s' "$GA_CUR_VER" | cut -d. -f1)
   GA_MINOR=$(printf '%s' "$GA_CUR_VER" | cut -d. -f2)
   GA_OK=0
-  if { [ "${GA_MAJOR:-0}" -gt 1 ] || { [ "${GA_MAJOR:-0}" -eq 1 ] && [ "${GA_MINOR:-0}" -ge 12 ]; }; } && /usr/local/bin/goaccess --version 2>/dev/null | grep -q -- '--enable-geoip=mmdb'; then
+  if { [[ "${GA_MAJOR:-0}" -gt 1 ]] || { [[ "${GA_MAJOR:-0}" -eq 1 ]] && [[ "${GA_MINOR:-0}" -ge 12 ]]; }; } && /usr/local/bin/goaccess --version 2>/dev/null | grep -q -- '--enable-geoip=mmdb'; then
     GA_OK=1
   fi
 
-  if [ "$GA_OK" -eq 0 ]; then
+  if [[ "$GA_OK" -eq 0 ]]; then
     log_upd "GoAccess (${GA_CUR_VER}) < ${GA_TARGET_VER} – starte nicht-interaktiven Build..."
     write_runner_progress 60 "GoAccess ${GA_TARGET_VER}..." 0 1 true "0.0"
     (
@@ -102,7 +102,7 @@ if [ -f "$UPD_FILE" ]; then
           MISSING_PKGS="$MISSING_PKGS $_pkg"
         fi
       done
-      if [ -n "$MISSING_PKGS" ]; then
+      if [[ -n "$MISSING_PKGS" ]]; then
         apt-get update -qq >/dev/null 2>&1 || true
         # shellcheck disable=SC2086
         apt-get install -y -qq $MISSING_PKGS >/dev/null 2>&1 || true
@@ -144,7 +144,7 @@ if [ -f "$UPD_FILE" ]; then
   exit 0
 fi
 
-[ -f "$REQ_FILE" ] || exit 0
+[[ -f "$REQ_FILE" ]] || exit 0
 LANG_CODE=$(tr -cd 'a-z' < "$REQ_FILE" | head -c 2)
 
 
@@ -152,26 +152,26 @@ get_active_dom_count() {
   local cnt=0 d bn log_base excl_raw
   local -a excl_arr=()
   for cf in /home/keyhelp/www/keyhelp/dashboard-layout/goaccess/*.conf; do
-    [ -f "$cf" ] || continue
+    [[ -f "$cf" ]] || continue
     log_base=$(sed -n 's/^LOG_BASE="\?\([^"]*\)"\?$/\1/p' "$cf" | head -n1)
     excl_raw=$(sed -n 's/^EXCLUDE_DOMAINS="\?\([^"]*\)"\?$/\1/p' "$cf" | head -n1)
-    [ -n "$log_base" ] && [ -d "$log_base" ] || continue
+    [[ -n "$log_base" ]] && [[ -d "$log_base" ]] || continue
     read -r -a excl_arr <<< "$excl_raw"
     for d in "$log_base"/*; do
-      [ -d "$d" ] || continue
+      [[ -d "$d" ]] || continue
       bn=$(basename "$d")
       [[ " ${excl_arr[*]} " == *" $bn "* ]] && continue
       if compgen -G "$d/*access.log*" >/dev/null || compgen -G "$d/*.log*" >/dev/null; then
         cnt=$((cnt + 1))
       fi
     done
-    [ "$cnt" -gt 0 ] && { echo "$cnt"; return 0; }
+    [[ "$cnt" -gt 0 ]] && { echo "$cnt"; return 0; }
   done
   echo 10
 }
 
-if [ -n "$LANG_CODE" ]; then
-  if [ "$LANG_CODE" = "de" ]; then
+if [[ -n "$LANG_CODE" ]]; then
+  if [[ "$LANG_CODE" = "de" ]]; then
     _TXT_START="Starte..."
     _TXT_DONE="Fertig"
   else
@@ -182,7 +182,7 @@ if [ -n "$LANG_CODE" ]; then
   write_runner_progress 0 "$_TXT_START" 0 "$ACTIVE_DOMS" true "0.0"
   TARGET_LANG="$LANG_CODE" DB_ONLY=1 /usr/local/bin/update-goaccess.sh >/dev/null 2>&1
   LAST_MB=$(awk -F'"mb":' '{split($2,a,","); print a[1]+0}' "$PROG_FILE" 2>/dev/null)
-  [ -z "$LAST_MB" ] && LAST_MB="0.0"
+  [[ -z "$LAST_MB" ]] && LAST_MB="0.0"
   ACTIVE_DOMS=$(get_active_dom_count)
   write_runner_progress 100 "$_TXT_DONE" "$ACTIVE_DOMS" "$ACTIVE_DOMS" false "$LAST_MB"
 fi

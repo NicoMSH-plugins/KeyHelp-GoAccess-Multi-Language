@@ -40,7 +40,7 @@ for unit in goaccess-lang.path goaccess-lang.service; do
   fi
 
   unit_file="/etc/systemd/system/${unit}"
-  if [ -e "$unit_file" ]; then
+  if [[ -e "$unit_file" ]]; then
     if rm -f "$unit_file" 2>/dev/null; then
       step_ok "Unit-Datei ${unit_file} entfernt."
     else
@@ -57,7 +57,7 @@ else
   step_fail "Systemd-Daemon neu laden." "systemctl daemon-reload fehlgeschlagen."
 fi
 
-if [ -f /etc/logrotate.d/goaccess-update ]; then
+if [[ -f /etc/logrotate.d/goaccess-update ]]; then
   if rm -f /etc/logrotate.d/goaccess-update 2>/dev/null; then
     step_ok "Logrotate-Konfiguration entfernt." "/etc/logrotate.d/goaccess-update geloescht."
   else
@@ -68,7 +68,7 @@ fi
 
 # 2. Skripte unter /usr/local/bin/ entfernen
 for bin_path in /usr/local/bin/update-goaccess.sh /usr/local/bin/goaccess-lang-runner.sh /usr/local/bin/VERSION; do
-  if [ -e "$bin_path" ] || [ -L "$bin_path" ]; then
+  if [[ -e "$bin_path" ]] || [[ -L "$bin_path" ]]; then
     if rm -f "$bin_path" 2>/dev/null; then
       step_ok "Skript ${bin_path} entfernt."
     else
@@ -96,7 +96,7 @@ fi
 shopt -s nullglob
 bak_files=(/usr/local/bin/update-goaccess.sh.bak.* "$SCRIPT_DIR"/assets/*.bak.*)
 shopt -u nullglob
-if [ "${#bak_files[@]}" -gt 0 ]; then
+if [[ "${#bak_files[@]}" -gt 0 ]]; then
   if rm -f "${bak_files[@]}" 2>/dev/null; then
     step_ok "Backup-Dateien (${#bak_files[@]}) entfernt."
   else
@@ -113,7 +113,7 @@ conf_list=("$SCRIPT_DIR"/*.conf)
 shopt -u nullglob
 
 for conf in "${conf_list[@]}"; do
-  [ -e "$conf" ] || continue
+  [[ -e "$conf" ]] || continue
   conf_found=true
   KH_USER=""
   STATS_DOMAIN=""
@@ -127,13 +127,13 @@ for conf in "${conf_list[@]}"; do
   fi
   step_ok "Konfiguration ${conf_name} eingelesen."
 
-  if [ -z "$KH_USER" ]; then
+  if [[ -z "$KH_USER" ]]; then
     step_fail "Benutzer-Datenbanken und Reports fuer ${conf_name} entfernen." "KH_USER ist in ${conf_name} leer."
     continue
   fi
 
   db_target="${DB_BASE:-/var/lib/goaccess-db/${KH_USER}}"
-  if [ -d "$db_target" ]; then
+  if [[ -d "$db_target" ]]; then
     if rm -rf "$db_target" 2>/dev/null; then
       step_ok "GoAccess-Datenbank ${db_target} entfernt."
     else
@@ -144,20 +144,20 @@ for conf in "${conf_list[@]}"; do
   fi
 
   out_target="${OUT_DIR:-/home/users/${KH_USER}/www/${STATS_DOMAIN}}"
-  if [ -z "$out_target" ] || [ "$out_target" = "/" ]; then
+  if [[ -z "$out_target" ]] || [[ "$out_target" = "/" ]]; then
     step_fail "Ausgabeverzeichnis fuer ${KH_USER} bereinigen." "Ungueltiges oder leeres Zielverzeichnis in ${conf_name}."
-  elif [ -d "$out_target" ]; then
+  elif [[ -d "$out_target" ]]; then
     shopt -s nullglob dotglob
     html_artifacts=("$out_target"/*.html "$out_target"/.*.html)
     shopt -u nullglob
 
     rm_err=0
-    if [ "${#html_artifacts[@]}" -gt 0 ]; then
+    if [[ "${#html_artifacts[@]}" -gt 0 ]]; then
       rm -rf "${html_artifacts[@]}" 2>/dev/null || rm_err=1
     fi
     rm -f "$out_target"/.htaccess "$out_target"/.htpasswd "$out_target"/gen-lang.php "$out_target"/login.php "$out_target"/log-view.php 2>/dev/null || rm_err=1
 
-    if [ "$rm_err" -eq 0 ]; then
+    if [[ "$rm_err" -eq 0 ]]; then
       step_ok "HTML-Reports (inkl. versteckter *.html), .htaccess und .htpasswd in ${out_target} entfernt."
     else
       step_fail "HTML-Reports, .htaccess und .htpasswd in ${out_target} entfernen." "Einige Artefakte in ${out_target} konnten nicht geloescht werden."
@@ -167,12 +167,12 @@ for conf in "${conf_list[@]}"; do
   fi
 done
 
-if [ "$conf_found" = false ]; then
+if [[ "$conf_found" = false ]]; then
   step_info "Benutzerspezifische Bereinigung uebersprungen." "Keine *.conf-Dateien in ${SCRIPT_DIR} gefunden."
 fi
 
 # 4. Basisverzeichnis /var/lib/goaccess-db (inkl. Lock- und Statusdateien), lokale *.conf und Skript-Log bereinigen
-if [ -d /var/lib/goaccess-db ]; then
+if [[ -d /var/lib/goaccess-db ]]; then
   if rm -rf /var/lib/goaccess-db 2>/dev/null; then
     step_ok "Basisverzeichnis /var/lib/goaccess-db komplett entfernt."
   else
@@ -185,7 +185,7 @@ fi
 shopt -s nullglob
 rem_conf_files=("$SCRIPT_DIR"/*.conf)
 shopt -u nullglob
-if [ "${#rem_conf_files[@]}" -gt 0 ]; then
+if [[ "${#rem_conf_files[@]}" -gt 0 ]]; then
   if rm -f "${rem_conf_files[@]}" 2>/dev/null; then
     step_ok "Lokale *.conf-Dateien (${#rem_conf_files[@]}) unter ${SCRIPT_DIR} entfernt."
   else
@@ -196,7 +196,7 @@ else
 fi
 
 log_file="${SCRIPT_DIR}/goaccess-update.log"
-if [ -e "$log_file" ]; then
+if [[ -e "$log_file" ]]; then
   if rm -f "$log_file" 2>/dev/null; then
     step_ok "Logdatei ${log_file} entfernt."
   else
@@ -207,7 +207,7 @@ else
 fi
 
 # 5. GeoLite2-City.mmdb und selbst gebautes /usr/local/bin/goaccess entfernen
-if [ -f /usr/share/GeoIP/GeoLite2-City.mmdb ]; then
+if [[ -f /usr/share/GeoIP/GeoLite2-City.mmdb ]]; then
   if rm -f /usr/share/GeoIP/GeoLite2-City.mmdb 2>/dev/null; then
     step_ok "GeoLite2-City.mmdb entfernt."
   else
@@ -217,7 +217,7 @@ else
   step_info "GeoLite2-City.mmdb uebersprungen." "Datei existiert nicht."
 fi
 
-if [ -x /usr/local/bin/goaccess ] || [ -e /usr/local/bin/goaccess ]; then
+if [[ -x /usr/local/bin/goaccess ]] || [[ -e /usr/local/bin/goaccess ]]; then
   if rm -f /usr/local/bin/goaccess 2>/dev/null; then
     step_ok "/usr/local/bin/goaccess entfernt."
   else
@@ -227,7 +227,7 @@ else
   step_info "/usr/local/bin/goaccess uebersprungen." "Binary existiert nicht."
 fi
 
-if [ -d /usr/local/etc/goaccess ]; then
+if [[ -d /usr/local/etc/goaccess ]]; then
   if rm -rf /usr/local/etc/goaccess 2>/dev/null; then
     step_ok "/usr/local/etc/goaccess entfernt."
   else

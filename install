@@ -3,12 +3,12 @@ clear
 set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-if [ "$(id -u)" -ne 0 ]; then
+if [[ "$(id -u)" -ne 0 ]]; then
   echo "Please run as root / Bitte als root ausfuehren."
   exit 1
 fi
 
-if [ -t 1 ]; then
+if [[ -t 1 ]]; then
   C_RESET="\033[0m"
   C_BOLD="\033[1m"
   C_DIM="\033[2m"
@@ -57,7 +57,7 @@ clear
 tr_txt() {
   local de_str="$1"
   local en_str="$2"
-  if [ "$UI_LANG" = "en" ]; then
+  if [[ "$UI_LANG" = "en" ]]; then
     printf "%s" "$en_str"
   else
     printf "%s" "$de_str"
@@ -116,15 +116,15 @@ run_step_cmd() {
   fi
 }
 
-trap 'rc=$?; if [ "$rc" -ne 0 ]; then err "Unerwarteter Abbruch in Zeile ${LINENO} (Exit ${rc}): ${BASH_COMMAND}"; fi' ERR
+trap 'rc=$?; if [[ "$rc" -ne 0 ]]; then err "Unerwarteter Abbruch in Zeile ${LINENO} (Exit ${rc}): ${BASH_COMMAND}"; fi' ERR
 
 show_user_step_header() {
   local show_users="${1:-1}"
   local avail_users
   step "$(tr_txt "Benutzer- und Domain-Konfiguration..." "User and domain configuration...")"
-  if [ "$show_users" = "1" ]; then
-    avail_users=$(for d in /home/users/*/; do [ -d "${d}logs" ] && basename "$d"; done | tr "\n" " ")
-    [ -n "$avail_users" ] && echo -e "  $(tr_txt "Gefundene Benutzer:" "Available users:") ${C_BOLD}${avail_users}${C_RESET}"
+  if [[ "$show_users" = "1" ]]; then
+    avail_users=$(for d in /home/users/*/; do [[ -d "${d}logs" ]] && basename "$d"; done | tr "\n" " ")
+    [[ -n "$avail_users" ]] && echo -e "  $(tr_txt "Gefundene Benutzer:" "Available users:") ${C_BOLD}${avail_users}${C_RESET}"
   fi
 }
 
@@ -141,7 +141,7 @@ add_user_conf() {
       read -rp "$(tr_txt "KeyHelp Kunden-Benutzername [exampleuser]: " "KeyHelp customer username [exampleuser]: ")" KH_USER
       KH_USER="${KH_USER:-exampleuser}"
 
-      if [ ! -d "/home/users/${KH_USER}" ]; then
+      if [[ ! -d "/home/users/${KH_USER}" ]]; then
         warn "$(tr_txt "Benutzer '${KH_USER}' unter /home/users/ nicht vorhanden! (Tippfehler?)" "User '${KH_USER}' not found under /home/users/! (Typo?)")"
         read -rp "$(tr_txt "Benutzername erneut eingeben? [J/n]: " "Re-enter username? [Y/n]: ")" RE_USER
         clear
@@ -164,7 +164,7 @@ add_user_conf() {
       read -rp "$(tr_txt "Statistik-Domain [stats.example.com]: " "Statistics domain [stats.example.com]: ")" STATS_DOMAIN
       STATS_DOMAIN="${STATS_DOMAIN:-stats.example.com}"
 
-      if [ ! -d "/home/users/${KH_USER}/www/${STATS_DOMAIN}" ]; then
+      if [[ ! -d "/home/users/${KH_USER}/www/${STATS_DOMAIN}" ]]; then
         warn "$(tr_txt "Verzeichnis /home/users/${KH_USER}/www/${STATS_DOMAIN} nicht vorhanden (Tippfehler pruefen oder Subdomain in KeyHelp anlegen)." "Directory /home/users/${KH_USER}/www/${STATS_DOMAIN} not found (check for typo or create subdomain in KeyHelp).")"
         read -rp "$(tr_txt "Statistik-Domain erneut eingeben? [J/n]: " "Re-enter statistics domain? [Y/n]: ")" RE_DOM
         clear
@@ -176,7 +176,7 @@ add_user_conf() {
       fi
 
       non_default_files=$(find "/home/users/${KH_USER}/www/${STATS_DOMAIN}" -mindepth 1 -maxdepth 1 ! -name "index.html" ! -name "bulma.min.css" 2>/dev/null)
-      if [ -d "/home/users/${KH_USER}/www/${STATS_DOMAIN}" ] && [ -n "$non_default_files" ]; then
+      if [[ -d "/home/users/${KH_USER}/www/${STATS_DOMAIN}" ]] && [[ -n "$non_default_files" ]]; then
         err "$(tr_txt "ACHTUNG: Im Verzeichnis /home/users/${KH_USER}/www/${STATS_DOMAIN} liegen bereits Dateien! Bestehende Dateien (z.B. index.html / Reports) koennen ueberschrieben werden." "WARNING: The directory /home/users/${KH_USER}/www/${STATS_DOMAIN} is not empty! Existing files (e.g. index.html / reports) may be overwritten.")"
         read -rp "$(tr_txt "Trotzdem diese Domain verwenden? [j/N]: " "Use this domain anyway? [y/N]: ")" OVERWRITE_DOM
         clear
@@ -189,16 +189,16 @@ add_user_conf() {
 
       owner_user=""
       for cf in "$SCRIPT_DIR"/*.conf; do
-        [ -e "$cf" ] || continue
+        [[ -e "$cf" ]] || continue
         cf_user=$(grep -E "^KH_USER=" "$cf" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d "\"'")
         cf_dom=$(grep -E "^STATS_DOMAIN=" "$cf" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d "\"'")
-        if [ "$cf_dom" = "$STATS_DOMAIN" ] && [ "$cf_user" != "$KH_USER" ]; then
+        if [[ "$cf_dom" = "$STATS_DOMAIN" ]] && [[ "$cf_user" != "$KH_USER" ]]; then
           owner_user="$cf_user"
           break
         fi
       done
 
-      if [ -n "$owner_user" ]; then
+      if [[ -n "$owner_user" ]]; then
         err "$(tr_txt "Die Subdomain ${STATS_DOMAIN} hat bereits Statistik-Daten von Benutzer ${owner_user}!" "The subdomain ${STATS_DOMAIN} already has statistics from user ${owner_user}!")"
         warn "$(tr_txt "Schreiben verweigert. Bitte lege eine andere Statistik-Subdomain an und gib diese hier ein." "Write denied. Please create a different statistics subdomain and enter it here.")"
         read -rp "$(tr_txt "Andere Statistik-Domain eingeben? [J/n]: " "Enter another statistics domain? [Y/n]: ")" RE_DOM
@@ -254,13 +254,13 @@ add_user_conf() {
   ok "$(tr_txt "Erstellt: ${target_conf}" "Created: ${target_conf}")"
 }
 
-if [ "${#CONF_FILES[@]}" -eq 0 ]; then
+if [[ "${#CONF_FILES[@]}" -eq 0 ]]; then
   add_user_conf
 else
   existing_users=""
   for cf in "${CONF_FILES[@]}"; do
     u_val=$(grep -E "^KH_USER=" "$cf" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d "\"'")
-    [ -n "$u_val" ] && existing_users="${existing_users} ${u_val}"
+    [[ -n "$u_val" ]] && existing_users="${existing_users} ${u_val}"
   done
   ok "$(tr_txt "Bereits eingerichtete Benutzer:${existing_users}" "Already configured users:${existing_users}")"
   read -rp "$(tr_txt "Moechtest du einen weiteren Benutzer anlegen? [j/N]: " "Do you want to add another user? [y/N]: ")" ADD_MORE
@@ -276,7 +276,7 @@ fi
 shopt -s nullglob
 CONF_FILES=("$SCRIPT_DIR"/*.conf)
 shopt -u nullglob
-[ "${#CONF_FILES[@]}" -gt 0 ] || die_step "Setup" "Keine *.conf Dateien in ${SCRIPT_DIR} vorhanden" 1
+[[ "${#CONF_FILES[@]}" -gt 0 ]] || die_step "Setup" "Keine *.conf Dateien in ${SCRIPT_DIR} vorhanden" 1
 
 sleep 2
 clear
@@ -300,11 +300,11 @@ if goaccess --version 2>/dev/null | grep -q -- '--enable-geoip=mmdb'; then
 fi
 
 GA_IS_CURRENT=0
-if [ "${GA_MAJOR:-0}" -gt 1 ] || { [ "${GA_MAJOR:-0}" -eq 1 ] && [ "${GA_MINOR:-0}" -ge 12 ]; }; then
+if [[ "${GA_MAJOR:-0}" -gt 1 ]] || { [[ "${GA_MAJOR:-0}" -eq 1 ]] && [[ "${GA_MINOR:-0}" -ge 12 ]]; }; then
   GA_IS_CURRENT=1
 fi
 
-if [ "$GA_IS_CURRENT" -eq 1 ] && [ "$GA_HAS_MMDB" -eq 1 ]; then
+if [[ "$GA_IS_CURRENT" -eq 1 ]] && [[ "$GA_HAS_MMDB" -eq 1 ]]; then
   ok "$(tr_txt "GoAccess ${GA_VER} (mit MaxMind DB) ist bereits installiert – uebersprungen." "GoAccess ${GA_VER} (with MaxMind DB) is already installed - skipped.")"
 else
   GA_TARGET_VER="1.12"
@@ -318,7 +318,7 @@ else
       MISSING_PKGS="$MISSING_PKGS $_pkg"
     fi
   done
-  if [ -n "$MISSING_PKGS" ]; then
+  if [[ -n "$MISSING_PKGS" ]]; then
     run_step_cmd "2/7" "apt-get update" apt-get update -qq
     # shellcheck disable=SC2086
     run_step_cmd "2/7" "Fehlende Build-Abhaengigkeiten installieren" apt-get install -y -qq $MISSING_PKGS
@@ -359,20 +359,20 @@ select_domains_for_var() {
   local -a doms=() chosen=()
   local -A skip_map=()
 
-  [ -d "$log_base" ] || { printf ""; return; }
+  [[ -d "$log_base" ]] || { printf ""; return; }
 
   for token in $raw_skip; do
     token="${token//,/}"
-    [ -n "$token" ] && skip_map["$token"]=1
+    [[ -n "$token" ]] && skip_map["$token"]=1
   done
 
   while IFS= read -r -d '' d_path; do
     d_name="$(basename "$d_path")"
-    [ -n "${skip_map[$d_name]+x}" ] && continue
+    [[ -n "${skip_map[$d_name]+x}" ]] && continue
     doms+=("$d_name")
   done < <(find "$log_base" -mindepth 1 -maxdepth 1 -type d -print0 2>/dev/null | LC_ALL=C sort -z)
 
-  [ "${#doms[@]}" -eq 0 ] && { printf ""; return; }
+  [[ "${#doms[@]}" -eq 0 ]] && { printf ""; return; }
 
   read -rp "$prompt_ask" ans
   case "${ans:-n}" in
@@ -389,7 +389,7 @@ select_domains_for_var() {
       for token in $selection; do
         if [[ "$token" =~ ^[0-9]+$ ]]; then
           num=$((10#$token))
-          if [ "$num" -ge 1 ] && [ "$num" -le "${#doms[@]}" ]; then
+          if [[ "$num" -ge 1 ]] && [[ "$num" -le "${#doms[@]}" ]]; then
             d_name="${doms[$((num - 1))]}"
             if [[ " ${chosen[*]} " != *" ${d_name} "* ]]; then
               chosen+=("$d_name")
@@ -409,7 +409,7 @@ select_domains_for_var() {
 show_filter_step_header ""
 
 for CONF_FILE in "${CONF_FILES[@]}"; do
-  [ -e "$CONF_FILE" ] || continue
+  [[ -e "$CONF_FILE" ]] || continue
   KH_USER=""
   STATS_DOMAIN=""
   OUT_DIR=""
@@ -423,8 +423,8 @@ for CONF_FILE in "${CONF_FILES[@]}"; do
   DEFAULT_LANG="${UI_LANG}"
   # shellcheck disable=SC1090
   source "$CONF_FILE"
-  [ -n "$KH_USER" ] || die_step "3/7" "KH_USER fehlt in ${CONF_FILE}" 1
-  [ -n "$STATS_DOMAIN" ] || die_step "3/7" "STATS_DOMAIN fehlt in ${CONF_FILE}" 1
+  [[ -n "$KH_USER" ]] || die_step "3/7" "KH_USER fehlt in ${CONF_FILE}" 1
+  [[ -n "$STATS_DOMAIN" ]] || die_step "3/7" "STATS_DOMAIN fehlt in ${CONF_FILE}" 1
 
   OUT_DIR="/home/users/${KH_USER}/www/${STATS_DOMAIN}"
   DB_BASE="/var/lib/goaccess-db/${KH_USER}"
@@ -494,13 +494,13 @@ run_step_cmd "3/7" "Rechte fuer /var/lib/goaccess-db setzen" chmod 1777 /var/lib
 run_step_cmd "3/7" "update-goaccess.sh kopieren" cp -f "$SCRIPT_DIR/update-goaccess.sh" /usr/local/bin/update-goaccess.sh
 run_step_cmd "3/7" "goaccess-lang-runner.sh kopieren" cp -f "$SCRIPT_DIR/goaccess-lang-runner.sh" /usr/local/bin/goaccess-lang-runner.sh
 run_step_cmd "3/7" "Ausfuehrungsrechte unter /usr/local/bin setzen" chmod +x /usr/local/bin/update-goaccess.sh /usr/local/bin/goaccess-lang-runner.sh
-if [ -f "$SCRIPT_DIR/VERSION" ]; then
+if [[ -f "$SCRIPT_DIR/VERSION" ]]; then
   run_step_cmd "3/7" "VERSION nach /usr/local/bin/VERSION kopieren" cp -f "$SCRIPT_DIR/VERSION" /usr/local/bin/VERSION
 fi
 
 MMDB_TARGET="/usr/share/GeoIP/GeoLite2-City.mmdb"
 MMDB_URL="https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-City.mmdb"
-if [ ! -s "$MMDB_TARGET" ]; then
+if [[ ! -s "$MMDB_TARGET" ]]; then
   step "$(tr_txt "Lade GeoLite2-City Datenbank (ohne Registrierung)..." "Downloading GeoLite2-City database (no registration required)...")"
   mkdir -p /usr/share/GeoIP
   tmp_mmdb="${MMDB_TARGET}.tmp.$$"
@@ -509,7 +509,7 @@ if [ ! -s "$MMDB_TARGET" ]; then
   elif command -v wget >/dev/null 2>&1; then
     wget -q --timeout=90 -O "$tmp_mmdb" "$MMDB_URL" || true
   fi
-  if [ -s "$tmp_mmdb" ] && [ "$(stat -c%s "$tmp_mmdb" 2>/dev/null || echo 0)" -gt 1048576 ]; then
+  if [[ -s "$tmp_mmdb" ]] && [[ "$(stat -c%s "$tmp_mmdb" 2>/dev/null || echo 0)" -gt 1048576 ]]; then
     chmod 644 "$tmp_mmdb"
     mv -f "$tmp_mmdb" "$MMDB_TARGET"
     ok "$(tr_txt "GeoLite2-City.mmdb bereitgestellt." "GeoLite2-City.mmdb installed.")"
@@ -520,15 +520,15 @@ if [ ! -s "$MMDB_TARGET" ]; then
 fi
 
 for CONF_FILE in "${CONF_FILES[@]}"; do
-  [ -e "$CONF_FILE" ] || continue
+  [[ -e "$CONF_FILE" ]] || continue
   KH_USER=""
   STATS_DOMAIN=""
   OUT_DIR=""
   DB_BASE=""
   # shellcheck disable=SC1090
   source "$CONF_FILE"
-  [ -n "$KH_USER" ] || die_step "3/7" "KH_USER leer in ${CONF_FILE}" 1
-  [ -n "$STATS_DOMAIN" ] || die_step "3/7" "STATS_DOMAIN leer in ${CONF_FILE}" 1
+  [[ -n "$KH_USER" ]] || die_step "3/7" "KH_USER leer in ${CONF_FILE}" 1
+  [[ -n "$STATS_DOMAIN" ]] || die_step "3/7" "STATS_DOMAIN leer in ${CONF_FILE}" 1
 
   OUT_DIR="/home/users/${KH_USER}/www/${STATS_DOMAIN}"
   DB_BASE="/var/lib/goaccess-db/${KH_USER}"
@@ -599,7 +599,7 @@ if printf '%s\n' "$EXISTING_CRON" | grep -Fq "/usr/local/bin/update-goaccess.sh"
       while true; do
         read -rp "$(tr_txt "Neues Intervall in Minuten (1-59) [15]: " "New interval in minutes (1-59) [15]: ")" CRON_MINS
         CRON_MINS="${CRON_MINS:-15}"
-        if [[ "$CRON_MINS" =~ ^[0-9]+$ ]] && [ "$CRON_MINS" -ge 1 ] && [ "$CRON_MINS" -le 59 ]; then
+        if [[ "$CRON_MINS" =~ ^[0-9]+$ ]] && [[ "$CRON_MINS" -ge 1 ]] && [[ "$CRON_MINS" -le 59 ]]; then
           break
         fi
         err "$(tr_txt "Bitte eine Zahl zwischen 1 und 59 eingeben." "Please enter a number between 1 and 59.")"
@@ -607,7 +607,7 @@ if printf '%s\n' "$EXISTING_CRON" | grep -Fq "/usr/local/bin/update-goaccess.sh"
       while true; do
         read -rp "$(tr_txt "Neues Intervall in Minuten (1-59) [15]: " "New interval in minutes (1-59) [15]: ")" CRON_MINS
         CRON_MINS="${CRON_MINS:-15}"
-        if [[ "$CRON_MINS" =~ ^[0-9]+$ ]] && [ "$CRON_MINS" -ge 1 ] && [ "$CRON_MINS" -le 59 ]; then
+        if [[ "$CRON_MINS" =~ ^[0-9]+$ ]] && [[ "$CRON_MINS" -ge 1 ]] && [[ "$CRON_MINS" -le 59 ]]; then
           read -rp "$(tr_txt "Wirklich ${CRON_MINS} Minuten uebernehmen? [J/n]: " "Really apply ${CRON_MINS} minutes? [Y/n]: ")" CONFIRM_MINS
           case "${CONFIRM_MINS:-j}" in
             n|N|no|No|nein|Nein) continue ;;
@@ -619,7 +619,7 @@ if printf '%s\n' "$EXISTING_CRON" | grep -Fq "/usr/local/bin/update-goaccess.sh"
       CRON_LINE="*/${CRON_MINS} * * * * ${CRON_CMD}"
       FILTERED_CRON=$(printf '%s\n' "$EXISTING_CRON" | grep -Fv "/usr/local/bin/update-goaccess.sh" || true)
       {
-        [ -n "$FILTERED_CRON" ] && printf '%s\n' "$FILTERED_CRON"
+        [[ -n "$FILTERED_CRON" ]] && printf '%s\n' "$FILTERED_CRON"
         printf '%s\n' "$CRON_LINE"
       } | crontab - || die_step "6/7" "Konnte Crontab nicht aktualisieren" "$?"
       ok "$(tr_txt "Cronjob aktualisiert: ${CRON_LINE}" "Cronjob updated: ${CRON_LINE}")"
@@ -629,7 +629,7 @@ else
   while true; do
     read -rp "$(tr_txt "Aktualisierungs-Intervall in Minuten (1-59) [15]: " "Update interval in minutes (1-59) [15]: ")" CRON_MINS
     CRON_MINS="${CRON_MINS:-15}"
-    if [[ "$CRON_MINS" =~ ^[0-9]+$ ]] && [ "$CRON_MINS" -ge 1 ] && [ "$CRON_MINS" -le 59 ]; then
+    if [[ "$CRON_MINS" =~ ^[0-9]+$ ]] && [[ "$CRON_MINS" -ge 1 ]] && [[ "$CRON_MINS" -le 59 ]]; then
       break
     fi
     err "$(tr_txt "Bitte eine Zahl zwischen 1 und 59 eingeben." "Please enter a number between 1 and 59.")"
@@ -637,7 +637,7 @@ else
 
   CRON_LINE="*/${CRON_MINS} * * * * ${CRON_CMD}"
   {
-    [ -n "$EXISTING_CRON" ] && printf '%s\n' "$EXISTING_CRON"
+    [[ -n "$EXISTING_CRON" ]] && printf '%s\n' "$EXISTING_CRON"
     printf '%s\n' "$CRON_LINE"
   } | crontab - || die_step "6/7" "Konnte Crontab nicht aktualisieren" "$?"
   ok "$(tr_txt "Cronjob eingetragen: ${CRON_LINE}" "Cronjob added: ${CRON_LINE}")"
@@ -647,14 +647,14 @@ clear
 
 step "$(tr_txt "[7/7] Richte Passwortschutz (.htaccess) und Login-Seite ein..." "[7/7] Setting up password protection (.htaccess) and login page...")"
 for CONF_FILE in "${CONF_FILES[@]}"; do
-  [ -e "$CONF_FILE" ] || continue
+  [[ -e "$CONF_FILE" ]] || continue
   KH_USER=""
   STATS_DOMAIN=""
   OUT_DIR=""
   # shellcheck disable=SC1090
   source "$CONF_FILE"
-  [ -n "$KH_USER" ] || die_step "7/7" "KH_USER leer in ${CONF_FILE}" 1
-  [ -n "$STATS_DOMAIN" ] || die_step "7/7" "STATS_DOMAIN leer in ${CONF_FILE}" 1
+  [[ -n "$KH_USER" ]] || die_step "7/7" "KH_USER leer in ${CONF_FILE}" 1
+  [[ -n "$STATS_DOMAIN" ]] || die_step "7/7" "STATS_DOMAIN leer in ${CONF_FILE}" 1
   OUT_DIR="/home/users/${KH_USER}/www/${STATS_DOMAIN}"
 
   echo ""
@@ -666,7 +666,7 @@ for CONF_FILE in "${CONF_FILES[@]}"; do
     echo ""
     read -srp "$(tr_txt "Passwort bestaetigen: " "Confirm password: ")" HT_PASS2
     echo ""
-    if [ -n "$HT_PASS" ] && [ "$HT_PASS" = "$HT_PASS2" ]; then
+    if [[ -n "$HT_PASS" ]] && [[ "$HT_PASS" = "$HT_PASS2" ]]; then
       break
     fi
     err "$(tr_txt "Passwoerter sind leer oder stimmen nicht ueberein." "Passwords are empty or do not match.")"
@@ -679,13 +679,13 @@ for CONF_FILE in "${CONF_FILES[@]}"; do
     printf "%s:%s\n" "$HT_USER" "$HT_HASH" > "${OUT_DIR}/.htpasswd" || die_step "7/7" ".htpasswd schreiben fehlgeschlagen" "$?"
   fi
 
-  if [ -f "${SCRIPT_DIR}/login.php" ]; then
+  if [[ -f "${SCRIPT_DIR}/login.php" ]]; then
     run_step_cmd "7/7" "login.php kopieren" cp -f "${SCRIPT_DIR}/login.php" "${OUT_DIR}/login.php"
   fi
   run_step_cmd "7/7" "/var/lib/goaccess-db sicherstellen" mkdir -p /var/lib/goaccess-db
   run_step_cmd "7/7" "Logdatei anlegen" touch "${SCRIPT_DIR}/goaccess-update.log"
   ln -sf "${SCRIPT_DIR}/goaccess-update.log" /var/lib/goaccess-db/goaccess-update.log 2>/dev/null || true
-  if [ -f "${SCRIPT_DIR}/log-view.php" ]; then
+  if [[ -f "${SCRIPT_DIR}/log-view.php" ]]; then
     run_step_cmd "7/7" "log-view.php kopieren" cp -f "${SCRIPT_DIR}/log-view.php" "${OUT_DIR}/log-view.php"
     run_step_cmd "7/7" "Rechte fuer log-view.php setzen" chown "${KH_USER}:${KH_USER}" "${OUT_DIR}/log-view.php"
     run_step_cmd "7/7" "Modus fuer log-view.php setzen" chmod 640 "${OUT_DIR}/log-view.php"
@@ -703,7 +703,7 @@ for CONF_FILE in "${CONF_FILES[@]}"; do
 </IfModule>
 HTEOF
   run_step_cmd "7/7" "Rechte fuer .htaccess und .htpasswd setzen" chown "${KH_USER}:${KH_USER}" "${OUT_DIR}/.htaccess" "${OUT_DIR}/.htpasswd"
-  [ -f "${OUT_DIR}/login.php" ] && run_step_cmd "7/7" "Rechte fuer login.php setzen" chown "${KH_USER}:${KH_USER}" "${OUT_DIR}/login.php" && run_step_cmd "7/7" "Modus fuer login.php setzen" chmod 640 "${OUT_DIR}/login.php"
+  [[ -f "${OUT_DIR}/login.php" ]] && run_step_cmd "7/7" "Rechte fuer login.php setzen" chown "${KH_USER}:${KH_USER}" "${OUT_DIR}/login.php" && run_step_cmd "7/7" "Modus fuer login.php setzen" chmod 640 "${OUT_DIR}/login.php"
   run_step_cmd "7/7" "Modus fuer .htpasswd setzen" chmod 640 "${OUT_DIR}/.htpasswd"
   run_step_cmd "7/7" "Modus fuer .htaccess setzen" chmod 644 "${OUT_DIR}/.htaccess"
   ok "$(tr_txt "Login-Seite (login.php), .htaccess und .htpasswd fuer ${STATS_DOMAIN} angelegt." "Created login page (login.php), .htaccess and .htpasswd for ${STATS_DOMAIN}.")"

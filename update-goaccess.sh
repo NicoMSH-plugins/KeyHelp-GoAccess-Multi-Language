@@ -11,7 +11,7 @@ C_GRAY=$'\033[0;90m'
 C_YELLOW=$'\033[0;33m'
 
 LOG_FILE="/home/keyhelp/www/keyhelp/dashboard-layout/goaccess/goaccess-update.log"
-[ -d "$(dirname "$LOG_FILE")" ] || LOG_FILE="/var/log/goaccess-update.log"
+[[ -d "$(dirname "$LOG_FILE")" ]] || LOG_FILE="/var/log/goaccess-update.log"
 touch "$LOG_FILE"
 chown keyhelp:keyhelp "$LOG_FILE" 2>/dev/null || true
 chmod 664 "$LOG_FILE" 2>/dev/null || true
@@ -19,10 +19,10 @@ log_msg() { printf "[%s] %s\n" "$(date "+%Y-%m-%d %H:%M:%S")" "$1" >> "$LOG_FILE
 log_msg "=== Start GoAccess Update ==="
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_VERSION="1.0.0"
-for _vf in "${SCRIPT_DIR}/VERSION" /usr/local/bin/VERSION /home/keyhelp/www/keyhelp/dashboard-layout/goaccess/VERSION; do [ -f "$_vf" ] && { APP_VERSION="$(tr -d '[:space:]' < "$_vf")"; break; }; done
-[ -z "${APP_VERSION}" ] && APP_VERSION="1.0.0"
+for _vf in "${SCRIPT_DIR}/VERSION" /usr/local/bin/VERSION /home/keyhelp/www/keyhelp/dashboard-layout/goaccess/VERSION; do [[ -f "$_vf" ]] && { APP_VERSION="$(tr -d '[:space:]' < "$_vf")"; break; }; done
+[[ -z "${APP_VERSION}" ]] && APP_VERSION="1.0.0"
 REPO_GA="/home/keyhelp/www/keyhelp/dashboard-layout/goaccess"
-[ -f "$SCRIPT_DIR/assets/dashboard-inject.js" ] && REPO_GA="$SCRIPT_DIR"
+[[ -f "$SCRIPT_DIR/assets/dashboard-inject.js" ]] && REPO_GA="$SCRIPT_DIR"
 
 GLOBAL_STATE_DIR="/var/lib/goaccess-db"
 LANG_STATE_FILE="${GLOBAL_STATE_DIR}/.current_lang"
@@ -31,7 +31,7 @@ mkdir -p "$GLOBAL_STATE_DIR"
 exec 9>"${GLOBAL_STATE_DIR}/.update.lock"
 flock -n 9 || { echo "Ein update-goaccess.sh Lauf ist bereits aktiv – breche ab."; exit 0; }
 
-if [ -z "$TARGET_LANG" ] && [ -f "$LANG_STATE_FILE" ]; then
+if [[ -z "$TARGET_LANG" ]] && [[ -f "$LANG_STATE_FILE" ]]; then
   TARGET_LANG=$(tr -cd 'a-z' < "$LANG_STATE_FILE" | head -c 2)
 fi
 TARGET_LANG="${TARGET_LANG:-${LANG_MODE:-de}}"
@@ -65,13 +65,13 @@ MMDB_URL="https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-City.mmdb
 
 ensure_geoip_mmdb() {
   local need_dl=0
-  if [ ! -s "$MMDB_TARGET" ]; then
+  if [[ ! -s "$MMDB_TARGET" ]]; then
     need_dl=1
-  elif [ -n "$(find "$MMDB_TARGET" -maxdepth 0 -mtime +30 2>/dev/null)" ]; then
+  elif [[ -n "$(find "$MMDB_TARGET" -maxdepth 0 -mtime +30 2>/dev/null)" ]]; then
     need_dl=1
   fi
 
-  if [ "$need_dl" -eq 1 ]; then
+  if [[ "$need_dl" -eq 1 ]]; then
     mkdir -p /usr/share/GeoIP 2>/dev/null || true
     local tmp_mmdb="${MMDB_TARGET}.tmp.$$"
     local dl_ok=0
@@ -80,7 +80,7 @@ ensure_geoip_mmdb() {
     elif command -v wget >/dev/null 2>&1; then
       wget -q --timeout=60 -O "$tmp_mmdb" "$MMDB_URL" 2>/dev/null && dl_ok=1
     fi
-    if [ "$dl_ok" -eq 1 ] && [ -s "$tmp_mmdb" ] && [ "$(stat -c%s "$tmp_mmdb" 2>/dev/null || echo 0)" -gt 1048576 ]; then
+    if [[ "$dl_ok" -eq 1 ]] && [[ -s "$tmp_mmdb" ]] && [[ "$(stat -c%s "$tmp_mmdb" 2>/dev/null || echo 0)" -gt 1048576 ]]; then
       chmod 644 "$tmp_mmdb" 2>/dev/null || true
       mv -f "$tmp_mmdb" "$MMDB_TARGET" 2>/dev/null || true
     else
@@ -90,12 +90,12 @@ ensure_geoip_mmdb() {
 }
 
 ensure_geoip_mmdb
-if [ -s "$MMDB_TARGET" ]; then
+if [[ -s "$MMDB_TARGET" ]]; then
   MMDB="$MMDB_TARGET"
 else
   MMDB=$(find /usr/share /var/lib -name "*.mmdb" 2>/dev/null | head -n 1)
 fi
-[ -n "$MMDB" ] && GEOIP_OPT="--geoip-database=$MMDB"
+[[ -n "$MMDB" ]] && GEOIP_OPT="--geoip-database=$MMDB"
 
 AVAIL_LANGS=()
 while IFS= read -r loc; do
@@ -114,7 +114,7 @@ while IFS= read -r loc; do
     zh_CN.*) AVAIL_LANGS+=("zh") ;;
   esac
 done < <(locale -a 2>/dev/null | grep -i '\.utf-\?8$' | sort -u)
-[ "${#AVAIL_LANGS[@]}" -eq 0 ] && AVAIL_LANGS=("de" "en")
+[[ "${#AVAIL_LANGS[@]}" -eq 0 ]] && AVAIL_LANGS=("de" "en")
 
 lang_options_html=""
 for lcode in "${AVAIL_LANGS[@]}"; do
@@ -123,12 +123,12 @@ for lcode in "${AVAIL_LANGS[@]}"; do
 done
 
 INJECT_JS=""
-[ -r "$REPO_GA/assets/dashboard-inject.js" ] && INJECT_JS=$(cat "$REPO_GA/assets/dashboard-inject.js")
+[[ -r "$REPO_GA/assets/dashboard-inject.js" ]] && INJECT_JS=$(cat "$REPO_GA/assets/dashboard-inject.js")
 
 shopt -s nullglob
 CONF_FILES=("$REPO_GA"/*.conf)
 shopt -u nullglob
-[ "${#CONF_FILES[@]}" -eq 0 ] && { echo "Keine *.conf Dateien in ${REPO_GA} gefunden."; exit 0; }
+[[ "${#CONF_FILES[@]}" -eq 0 ]] && { echo "Keine *.conf Dateien in ${REPO_GA} gefunden."; exit 0; }
 
 for CONF_FILE in "${CONF_FILES[@]}"; do
   KH_USER=""
@@ -146,18 +146,18 @@ for CONF_FILE in "${CONF_FILES[@]}"; do
   # shellcheck disable=SC1090
   source "$CONF_FILE"
 
-  [ -z "$KH_USER" ] && continue
+  [[ -z "$KH_USER" ]] && continue
   OUT_DIR="${OUT_DIR:-/home/users/${KH_USER}/www/${STATS_DOMAIN}}"
   DB_BASE="${DB_BASE:-/var/lib/goaccess-db/${KH_USER}}"
   LOG_BASE="${LOG_BASE:-/home/users/${KH_USER}/logs}"
-  [ -z "$OUT_DIR" ] || [ ! -d "$LOG_BASE" ] && continue
+  [[ -z "$OUT_DIR" ]] || [[ ! -d "$LOG_BASE" ]] && continue
 
   echo -e "${C_BCYAN}=== Benutzer: ${C_RESET}${C_BOLD}${KH_USER}${C_RESET}${C_DIM} -> ${OUT_DIR}${C_RESET}${C_BCYAN} ===${C_RESET}"
   mkdir -p "$OUT_DIR" "$DB_BASE"
 
   RAW_DOMAINS=()
   for dir in "$LOG_BASE"/*; do
-    [ -d "$dir" ] || continue
+    [[ -d "$dir" ]] || continue
     dom=$(basename "$dir")
     [[ " $EXCLUDE_DOMAINS " == *" $dom "* ]] && continue
     if compgen -G "$dir/*access.log*" >/dev/null || compgen -G "$dir/*.log*" >/dev/null; then
@@ -167,7 +167,7 @@ for CONF_FILE in "${CONF_FILES[@]}"; do
 
   _FILTERED_DOMAINS=()
   while IFS= read -r _d; do
-    [ -n "$_d" ] || continue
+    [[ -n "$_d" ]] || continue
     [[ " $EXCLUDE_DOMAINS " == *" $_d "* ]] && continue
     _FILTERED_DOMAINS+=("$_d")
   done < <(printf '%s\n' "${RAW_DOMAINS[@]}" | LC_ALL=C sort -f)
@@ -192,17 +192,17 @@ for CONF_FILE in "${CONF_FILES[@]}"; do
   echo -e "${C_DIM}Gefundene Domains:${C_RESET} ${C_BOLD}${total_doms}${C_RESET}"
 
   for html in "$OUT_DIR"/*.html; do
-    [ -e "$html" ] || continue
+    [[ -e "$html" ]] || continue
     base=$(basename "$html" .html)
-    [ "$base" = "index" ] && continue
+    [[ "$base" = "index" ]] && continue
     keep=false
     for dom in "${DOMAINS[@]}"; do
-      if [ "$dom" = "$base" ] && [[ " $HIDE_NAV_DOMAINS " != *" $dom "* ]]; then
+      if [[ "$dom" = "$base" ]] && [[ " $HIDE_NAV_DOMAINS " != *" $dom "* ]]; then
         keep=true
         break
       fi
     done
-    [ "$keep" = false ] && rm -f "$html"
+    [[ "$keep" = false ]] && rm -f "$html"
   done
 
   _cum_bytes=0
@@ -213,37 +213,37 @@ for CONF_FILE in "${CONF_FILES[@]}"; do
     log_dir="$LOG_BASE/$dom"
     db_dir="$DB_BASE/$dom"
     db_existed=false
-    if [ -d "$db_dir" ] && [ -n "$(ls -A "$db_dir" 2>/dev/null)" ]; then
+    if [[ -d "$db_dir" ]] && [[ -n "$(ls -A "$db_dir" 2>/dev/null)" ]]; then
       db_existed=true
     fi
     mkdir -p "$db_dir"
 
     mapfile -t _prog_logs < <(ls -1t "$log_dir"/*access.log "$log_dir"/access.log 2>/dev/null | awk '!seen[$0]++')
-    if [ "${#_prog_logs[@]}" -eq 0 ]; then
+    if [[ "${#_prog_logs[@]}" -eq 0 ]]; then
       mapfile -t _prog_logs < <(ls -1t "$log_dir"/*.log 2>/dev/null | grep -v '\.gz$' | awk '!seen[$0]++')
     fi
     _dom_bytes=0
-    if [ "${#_prog_logs[@]}" -gt 0 ]; then
+    if [[ "${#_prog_logs[@]}" -gt 0 ]]; then
       _dom_bytes=$(stat -c '%s' "${_prog_logs[@]}" 2>/dev/null | awk '{s+=$1} END {print s+0}')
     fi
 
-    if [ "${DB_ONLY:-0}" = "1" ]; then
+    if [[ "${DB_ONLY:-0}" = "1" ]]; then
       logs=()
-    elif [ "$db_existed" = true ]; then
+    elif [[ "$db_existed" = true ]]; then
       logs=("${_prog_logs[@]}")
     else
       mapfile -t logs < <(ls -1t "$log_dir"/*access.log* 2>/dev/null)
-      if [ "${#logs[@]}" -eq 0 ]; then
+      if [[ "${#logs[@]}" -eq 0 ]]; then
         mapfile -t logs < <(ls -1t "$log_dir"/*.log* 2>/dev/null)
       fi
     fi
     _prev_cum_bytes="${_cum_bytes:-0}"
     _target_cum_bytes=$(( _prev_cum_bytes + ${_dom_bytes:-0} ))
-    if [ "${DB_ONLY:-0}" = "1" ]; then
+    if [[ "${DB_ONLY:-0}" = "1" ]]; then
       for _sub_step in 1 2 3 4; do
         _cum_bytes=$(( _prev_cum_bytes + ((_target_cum_bytes - _prev_cum_bytes) * _sub_step / 4) ))
         _sub_pct=$(( ((idx - 1) * 4 + _sub_step) * 100 / ((total_doms > 0 ? total_doms : 1) * 4) ))
-        [ "$_sub_pct" -gt 99 ] && _sub_pct=99
+        [[ "$_sub_pct" -gt 99 ]] && _sub_pct=99
         write_gen_progress "${_sub_pct}" "${dom}" "${idx}" "${total_doms}" "true"
         sleep 0.25
       done
@@ -252,7 +252,7 @@ for CONF_FILE in "${CONF_FILES[@]}"; do
       _cum_bytes="$_target_cum_bytes"
       write_gen_progress "${_p_pct}" "${dom}" "${idx}" "${total_doms}" "true"
     fi
-    if [ "${DB_ONLY:-0}" != "1" ] && [ "${#logs[@]}" -eq 0 ]; then
+    if [[ "${DB_ONLY:-0}" != "1" ]] && [[ "${#logs[@]}" -eq 0 ]]; then
       echo "  [${idx}/${total_doms}] ${dom}: keine Logdateien – uebersprungen."
       continue
     fi
@@ -262,7 +262,7 @@ for CONF_FILE in "${CONF_FILES[@]}"; do
     nav_links=""
     for nav_dom in "${DOMAINS[@]}"; do
       [[ " $HIDE_NAV_DOMAINS " == *" $nav_dom "* ]] && continue
-      if [ "$nav_dom" = "$dom" ]; then
+      if [[ "$nav_dom" = "$dom" ]]; then
         nav_links+="<a href=\"./${nav_dom}.html\" class=\"active\">${nav_dom}</a>"
       else
         nav_links+="<a href=\"./${nav_dom}.html\">${nav_dom}</a>"
@@ -683,12 +683,12 @@ ${INJECT_JS}
     </script>"
 
     log_msg "Domain: ${dom} (${#logs[@]} Logdateien, DB_ONLY=${DB_ONLY:-0})"
-    if [ "${#logs[@]}" -eq 0 ] && [ "${DB_ONLY:-0}" != "1" ]; then
+    if [[ "${#logs[@]}" -eq 0 ]] && [[ "${DB_ONLY:-0}" != "1" ]]; then
       log_msg "  INFO: Keine neuen Logdateien fuer ${dom}; aktualisiere Report aus DB."
     fi
     tmp_html=$(mktemp "${OUT_DIR}/.${dom}.XXXXXX.html")
-    if [ "${DB_ONLY:-0}" = "1" ]; then
-      if [ -t 1 ]; then
+    if [[ "${DB_ONLY:-0}" = "1" ]]; then
+      if [[ -t 1 ]]; then
         printf "    \033[36m[DB]\033[0m Uebernehme Daten in die DB (%s) – bitte warten..." "$dom"
       fi
       err_snip=$(goaccess \
@@ -700,8 +700,8 @@ ${INJECT_JS}
         $GEOIP_OPT \
         --no-global-config \
         -o "$tmp_html" 2>&1 >/dev/null | head -n 25)
-      if [ -t 1 ]; then
-        if [ -s "$tmp_html" ]; then
+      if [[ -t 1 ]]; then
+        if [[ -s "$tmp_html" ]]; then
           printf "\r\033[2K    \033[32m[OK]\033[0m Daten in DB übernommen (%s).\n" "$dom"
         else
           printf "\r\033[2K"
@@ -770,8 +770,8 @@ PYEOF
           --invalid-requests=/dev/null \
           -o "$tmp_html" 2>&1 >/dev/null | head -n 25
       )
-      if [ -t 1 ]; then
-        if [ -s "$tmp_html" ]; then
+      if [[ -t 1 ]]; then
+        if [[ -s "$tmp_html" ]]; then
           printf "\r\033[2K    \033[32m[OK]\033[0m Daten in DB übernommen (%s).\n" "$dom"
         else
           printf "\r\033[2K"
@@ -779,7 +779,7 @@ PYEOF
       fi
     fi
 
-    if [ -s "$tmp_html" ]; then
+    if [[ -s "$tmp_html" ]]; then
       printf '\n%s\n' "$NAV_BAR" >> "$tmp_html"
       mv -f "$tmp_html" "${OUT_DIR}/${dom}.html"
       chown "${KH_USER}:${KH_USER}" "${OUT_DIR}/${dom}.html" 2>/dev/null || true
@@ -800,15 +800,15 @@ PYEOF
   write_gen_progress 100 "" "${total_doms}" "${total_doms}" false
 done
 
-  if [ -n "${DB_BASE:-}" ] && [ -f "$LOG_FILE" ]; then
+  if [[ -n "${DB_BASE:-}" ]] && [[ -f "$LOG_FILE" ]]; then
     mkdir -p "$DB_BASE"
     cp -f "$LOG_FILE" "${DB_BASE}/goaccess-update.log" 2>/dev/null || true
-    [ -n "${KH_USER:-}" ] && chown "${KH_USER}:${KH_USER}" "${DB_BASE}/goaccess-update.log" 2>/dev/null || true
+    [[ -n "${KH_USER:-}" ]] && chown "${KH_USER}:${KH_USER}" "${DB_BASE}/goaccess-update.log" 2>/dev/null || true
     chmod 0644 "${DB_BASE}/goaccess-update.log" 2>/dev/null || true
   fi
 echo "${C_GREEN}${C_BOLD}Alle Laeufe abgeschlossen.${C_RESET}"
 for CONF_FILE in /home/keyhelp/www/keyhelp/dashboard-layout/goaccess/*.conf; do
-  [ -e "$CONF_FILE" ] || continue
+  [[ -e "$CONF_FILE" ]] || continue
   KH_USER=""
   STATS_DOMAIN=""
   OUT_DIR=""
@@ -816,9 +816,9 @@ for CONF_FILE in /home/keyhelp/www/keyhelp/dashboard-layout/goaccess/*.conf; do
   HIDE_NAV_DOMAINS=""
   # shellcheck disable=SC1090
   source "$CONF_FILE"
-  [ -z "$KH_USER" ] && continue
+  [[ -z "$KH_USER" ]] && continue
   OUT_DIR="${OUT_DIR:-/home/users/${KH_USER}/www/${STATS_DOMAIN}}"
-  [ -d "$OUT_DIR" ] || continue
+  [[ -d "$OUT_DIR" ]] || continue
 
   first_html=$(python3 - "$OUT_DIR" "$INDEX_DOMAIN" "$HIDE_NAV_DOMAINS" << 'PYFIRST'
 import sys
@@ -841,7 +841,7 @@ for f in sorted(out_dir.glob("*.html")):
     sys.exit(0)
 PYFIRST
 )
-  if [ -n "$first_html" ] && [ -f "$first_html" ]; then
+  if [[ -n "$first_html" ]] && [[ -f "$first_html" ]]; then
     cp -f "$first_html" "${OUT_DIR}/index.html"
     chown "${KH_USER}:${KH_USER}" "${OUT_DIR}/index.html"
     chmod 644 "${OUT_DIR}/index.html"
