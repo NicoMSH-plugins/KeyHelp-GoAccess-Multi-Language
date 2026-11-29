@@ -12,7 +12,7 @@ C_YELLOW=$'\033[0;33m'
 
 LOG_FILE="/home/keyhelp/www/keyhelp/dashboard-layout/goaccess/goaccess-update.log"
 [ -d "$(dirname "$LOG_FILE")" ] || LOG_FILE="/var/log/goaccess-update.log"
-: > "$LOG_FILE"
+touch "$LOG_FILE"
 chown keyhelp:keyhelp "$LOG_FILE" 2>/dev/null || true
 chmod 664 "$LOG_FILE" 2>/dev/null || true
 log_msg() { printf "[%s] %s\n" "$(date "+%Y-%m-%d %H:%M:%S")" "$1" >> "$LOG_FILE"; }

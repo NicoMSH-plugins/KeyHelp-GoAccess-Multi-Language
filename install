@@ -550,6 +550,33 @@ run_step_cmd "4/7" "goaccess-lang.service kopieren" cp -f "$SCRIPT_DIR/goaccess-
 run_step_cmd "4/7" "systemctl daemon-reload" systemctl daemon-reload
 run_step_cmd "4/7" "goaccess-lang.path aktivieren" systemctl enable --now goaccess-lang.path
 ok "$(tr_txt "systemd Units aktiv." "systemd units enabled.")"
+
+cat <<'LOGROT_EOF' > /etc/logrotate.d/goaccess-update
+/home/keyhelp/www/keyhelp/dashboard-layout/goaccess/goaccess-update.log {
+    daily
+    rotate 3
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    create 0664 keyhelp keyhelp
+}
+
+/var/lib/goaccess-db/*/goaccess-update.log {
+    su nicoweb nicoweb
+    daily
+    rotate 3
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+    create 0644 nicoweb nicoweb
+}
+LOGROT_EOF
+chmod 0644 /etc/logrotate.d/goaccess-update 2>/dev/null || true
+
 sleep 3
 clear
 

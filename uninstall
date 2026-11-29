@@ -57,6 +57,15 @@ else
   step_fail "Systemd-Daemon neu laden." "systemctl daemon-reload fehlgeschlagen."
 fi
 
+if [ -f /etc/logrotate.d/goaccess-update ]; then
+  if rm -f /etc/logrotate.d/goaccess-update 2>/dev/null; then
+    step_ok "Logrotate-Konfiguration entfernt." "/etc/logrotate.d/goaccess-update geloescht."
+  else
+    step_fail "Logrotate-Konfiguration entfernen." "/etc/logrotate.d/goaccess-update konnte nicht geloescht werden."
+  fi
+fi
+
+
 # 2. Skripte unter /usr/local/bin/ entfernen
 for bin_path in /usr/local/bin/update-goaccess.sh /usr/local/bin/goaccess-lang-runner.sh /usr/local/bin/VERSION; do
   if [ -e "$bin_path" ] || [ -L "$bin_path" ]; then
