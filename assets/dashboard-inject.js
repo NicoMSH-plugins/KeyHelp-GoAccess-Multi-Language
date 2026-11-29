@@ -466,7 +466,7 @@ function waitForRunnerFinish(sub, maxWaitMs) {
   function parseReadmeChangelog(mdText) {
     const entries = [];
     if (!mdText) return entries;
-    const sectionMatch = mdText.match(/##\s+Changelog\b[^\n]*\n([\s\S]*?)(?=\n##\s+|\n<details>|$)/i);
+    const sectionMatch = mdText.match(/##\s+Changelog\b[^\n]*\n([\s\S]*?)(?=\n##\s+|$)/i);
     const scope = sectionMatch ? (sectionMatch[1] || sectionMatch[0]) : mdText;
     const lines = scope.split(/\r?\n/);
     let current = null;
