@@ -92,11 +92,15 @@ if (($_GET['action'] ?? '') === 'update' || (($_POST['action'] ?? '') === 'updat
     }
     $initProg = json_encode(['pct' => 5, 'mb' => 0.0, 'domain' => 'Update...', 'done' => 0, 'total' => 1, 'running' => true]);
     if ($initProg !== false) {
-        @file_put_contents(rtrim($dbBase, '/') . '/.gen_progress', $initProg . "\n", LOCK_EX);
-        @chmod(rtrim($dbBase, '/') . '/.gen_progress', 0666);
-        if (is_dir(rtrim($dbBase, '/') . '/nicoweb')) {
-            @file_put_contents(rtrim($dbBase, '/') . '/nicoweb/.gen_progress', $initProg . "\n", LOCK_EX);
-            @chmod(rtrim($dbBase, '/') . '/nicoweb/.gen_progress', 0666);
+        $baseTrim = rtrim($dbBase, '/');
+        $targets = [$baseTrim . '/.gen_progress'];
+        foreach ((glob($baseTrim . '/*', GLOB_ONLYDIR) ?: []) as $uDir) {
+            $targets[] = $uDir . '/.gen_progress';
+        }
+        foreach ($targets as $progFile) {
+            if (@file_put_contents($progFile, $initProg . "\n", LOCK_EX) !== false) {
+                @chmod($progFile, 0660);
+            }
         }
     }
     $updFile = rtrim($dbBase, '/') . '/.update_request';
@@ -172,11 +176,15 @@ foreach ($confFiles as $cf) {
 }
 $initProg = json_encode(['pct' => 0, 'mb' => 0.0, 'domain' => 'Starte...', 'done' => 0, 'total' => $activeDomCount, 'running' => true]);
 if ($initProg !== false) {
-    @file_put_contents(rtrim($dbBase, '/') . '/.gen_progress', $initProg . "\n", LOCK_EX);
-    @chmod(rtrim($dbBase, '/') . '/.gen_progress', 0666);
-    if (is_dir(rtrim($dbBase, '/') . '/nicoweb')) {
-        @file_put_contents(rtrim($dbBase, '/') . '/nicoweb/.gen_progress', $initProg . "\n", LOCK_EX);
-        @chmod(rtrim($dbBase, '/') . '/nicoweb/.gen_progress', 0666);
+    $baseTrim = rtrim($dbBase, '/');
+    $targets = [$baseTrim . '/.gen_progress'];
+    foreach ((glob($baseTrim . '/*', GLOB_ONLYDIR) ?: []) as $uDir) {
+        $targets[] = $uDir . '/.gen_progress';
+    }
+    foreach ($targets as $progFile) {
+        if (@file_put_contents($progFile, $initProg . "\n", LOCK_EX) !== false) {
+            @chmod($progFile, 0660);
+        }
     }
 }
 $reqFile = rtrim($dbBase, '/') . '/.lang_request';
