@@ -434,11 +434,32 @@ function waitForRunnerFinish(sub, maxWaitMs) {
   let latestChangelog = [];
   let activeTooltipEl = null;
 
+  function stripMdLinks(text) {
+    let out = '';
+    let i = 0;
+    while (i < text.length) {
+      if (text[i] === '[') {
+        const closeBracket = text.indexOf(']', i + 1);
+        if (closeBracket > i + 1 && text[closeBracket + 1] === '(') {
+          const closeParen = text.indexOf(')', closeBracket + 2);
+          if (closeParen > closeBracket + 2) {
+            out += text.slice(i + 1, closeBracket);
+            i = closeParen + 1;
+            continue;
+          }
+        }
+      }
+      out += text[i];
+      i += 1;
+    }
+    return out;
+  }
+
   function cleanInlineMd(str) {
-    return String(str || '')
+    const normalized = stripMdLinks(String(str || ''));
+    return normalized
       .replace(/\*\*([^*]+)\*\*/g, '$1')
       .replace(/`([^`]+)`/g, '$1')
-      .replace(/\[([^\]]+)\]\(([^()\s]+)\)/g, '$1')
       .trim();
   }
 
