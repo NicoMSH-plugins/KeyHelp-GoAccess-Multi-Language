@@ -198,4 +198,11 @@ cd /home/keyhelp/www/keyhelp/dashboard-layout/goaccess
 
 - **Multi-User Path & Logrotate Refactoring:** Removed remaining hardcoded user and domain paths from `gen-lang.php`, `goaccess-lang-runner.sh`, and `install` so progress polling, auto-update file/log synchronization, and `/etc/logrotate.d/goaccess-update` rules are generated dynamically for all configured `*.conf` users.
 - **Language Switcher Permission & Progress Reliability:** Fixed `.lang_request` and `.gen_progress` ownership and file mode handling (`0664` / `0660` instead of `0666`) across PHP and the systemd path runner so language switching works cleanly without permission errors.
+
+
+### v1.0.10 (2026-12-09)
+
+- **Minimum Cron Interval (30 min / 1h default):** Updated `install` to require at least 30 minutes (`30–59` minutes as `*/N` or `60` for hourly `0 * * * *`) with `60` as default and removed duplicate prompt loops.
+- **Canonical URL Normalization:** Strips `sid=` session parameters and noise query params (`hilit`, `view`, `sd`, `st`, `sk`) while truncating `/dlext/details?df_id=<id>` after the resource ID during stream import to prevent database bloat.
+- **90-Day Log Retention Filter:** Filters out log entries older than `RETENTION_DAYS` (default `90`) during stream import without affecting `DB_ONLY=1` language switches.
 </details>

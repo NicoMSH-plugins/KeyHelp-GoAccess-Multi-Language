@@ -600,33 +600,36 @@ step "$(tr_txt "[6/7] Cronjob fuer automatische Aktualisierung einrichten..." "[
 CRON_CMD="/usr/local/bin/update-goaccess.sh >/dev/null 2>&1"
 EXISTING_CRON=$(crontab -l 2>/dev/null || true)
 
+read_cron_line() {
+  local val confirm
+  while true; do
+    read -rp "$(tr_txt "Aktualisierungs-Intervall in Minuten (30-59 oder 60 fuer 1h) [60]: " "Update interval in minutes (30-59 or 60 for 1h) [60]: ")" val
+    val="${val:-60}"
+    if [[ "$val" =~ ^[0-9]+$ ]] && [[ "$val" -ge 30 ]] && [[ "$val" -le 60 ]]; then
+      read -rp "$(tr_txt "Intervall ${val} Minuten uebernehmen? [J/n]: " "Apply ${val} minute interval? [Y/n]: ")" confirm
+      case "${confirm:-j}" in
+        n|N|no|No|nein|Nein) continue ;;
+        *)
+          if [[ "$val" -eq 60 ]]; then
+            printf '0 * * * * %s\n' "$CRON_CMD"
+          else
+            printf '*/%s * * * * %s\n' "$val" "$CRON_CMD"
+          fi
+          return 0
+          ;;
+      esac
+    fi
+    err "$(tr_txt "Bitte eine Zahl zwischen 30 und 60 eingeben (mind. 30 Minuten)." "Please enter a number between 30 and 60 (at least 30 minutes).")"
+  done
+}
+
 if printf '%s\n' "$EXISTING_CRON" | grep -Fq "/usr/local/bin/update-goaccess.sh"; then
   CURRENT_LINE=$(printf '%s\n' "$EXISTING_CRON" | grep -F "/usr/local/bin/update-goaccess.sh" | head -n1)
   ok "$(tr_txt "Bestehender Cronjob gefunden: ${CURRENT_LINE}" "Existing cronjob found: ${CURRENT_LINE}")"
   read -rp "$(tr_txt "Intervall neu setzen? [j/N]: " "Update interval? [y/N]: ")" UPD_CRON
   case "${UPD_CRON:-n}" in
     j|J|ja|Ja|y|Y|yes|Yes)
-      while true; do
-        read -rp "$(tr_txt "Neues Intervall in Minuten (1-59) [15]: " "New interval in minutes (1-59) [15]: ")" CRON_MINS
-        CRON_MINS="${CRON_MINS:-15}"
-        if [[ "$CRON_MINS" =~ ^[0-9]+$ ]] && [[ "$CRON_MINS" -ge 1 ]] && [[ "$CRON_MINS" -le 59 ]]; then
-          break
-        fi
-        err "$(tr_txt "Bitte eine Zahl zwischen 1 und 59 eingeben." "Please enter a number between 1 and 59.")"
-      done
-      while true; do
-        read -rp "$(tr_txt "Neues Intervall in Minuten (1-59) [15]: " "New interval in minutes (1-59) [15]: ")" CRON_MINS
-        CRON_MINS="${CRON_MINS:-15}"
-        if [[ "$CRON_MINS" =~ ^[0-9]+$ ]] && [[ "$CRON_MINS" -ge 1 ]] && [[ "$CRON_MINS" -le 59 ]]; then
-          read -rp "$(tr_txt "Wirklich ${CRON_MINS} Minuten uebernehmen? [J/n]: " "Really apply ${CRON_MINS} minutes? [Y/n]: ")" CONFIRM_MINS
-          case "${CONFIRM_MINS:-j}" in
-            n|N|no|No|nein|Nein) continue ;;
-            *) break ;;
-          esac
-        fi
-        err "$(tr_txt "Bitte eine Zahl zwischen 1 und 59 eingeben." "Please enter a number between 1 and 59.")"
-      done
-      CRON_LINE="*/${CRON_MINS} * * * * ${CRON_CMD}"
+      CRON_LINE=$(read_cron_line)
       FILTERED_CRON=$(printf '%s\n' "$EXISTING_CRON" | grep -Fv "/usr/local/bin/update-goaccess.sh" || true)
       {
         [[ -n "$FILTERED_CRON" ]] && printf '%s\n' "$FILTERED_CRON"
@@ -636,16 +639,7 @@ if printf '%s\n' "$EXISTING_CRON" | grep -Fq "/usr/local/bin/update-goaccess.sh"
       ;;
   esac
 else
-  while true; do
-    read -rp "$(tr_txt "Aktualisierungs-Intervall in Minuten (1-59) [15]: " "Update interval in minutes (1-59) [15]: ")" CRON_MINS
-    CRON_MINS="${CRON_MINS:-15}"
-    if [[ "$CRON_MINS" =~ ^[0-9]+$ ]] && [[ "$CRON_MINS" -ge 1 ]] && [[ "$CRON_MINS" -le 59 ]]; then
-      break
-    fi
-    err "$(tr_txt "Bitte eine Zahl zwischen 1 und 59 eingeben." "Please enter a number between 1 and 59.")"
-  done
-
-  CRON_LINE="*/${CRON_MINS} * * * * ${CRON_CMD}"
+  CRON_LINE=$(read_cron_line)
   {
     [[ -n "$EXISTING_CRON" ]] && printf '%s\n' "$EXISTING_CRON"
     printf '%s\n' "$CRON_LINE"
