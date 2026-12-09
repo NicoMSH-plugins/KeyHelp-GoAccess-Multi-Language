@@ -203,6 +203,7 @@ cd /home/keyhelp/www/keyhelp/dashboard-layout/goaccess
 ### v1.0.10 (2026-12-09)
 
 - **Minimum Cron Interval (30 min / 1h default):** Updated `install` to require at least 30 minutes (`30–59` minutes as `*/N` or `60` for hourly `0 * * * *`) with `60` as default and removed duplicate prompt loops.
-- **Canonical URL Normalization:** Strips `sid=` session parameters and noise query params (`hilit`, `view`, `sd`, `st`, `sk`) while truncating `/dlext/details?df_id=<id>` after the resource ID during stream import to prevent database bloat.
-- **90-Day Log Retention Filter:** Filters out log entries older than `RETENTION_DAYS` (default `90`) during stream import without affecting `DB_ONLY=1` language switches.
+- **Canonical URL Normalization (CMS-Agnostic):** Strips session IDs (`sid`, `PHPSESSID`), forum/CMS view noise (`hilit`, `view`, `sd`, `st`, `sk`, `replytocom`), and tracking parameters (`utm_*`, `fbclid`, `gclid`, `msclkid`, etc.) while preserving functional content IDs (`t`, `p`, `f`, `df_id`, `id`, `page`) across phpBB, WordPress, and general websites.
+- **Configurable Log Retention (`RETENTION_DAYS`):** Prompts during `./install` for the retention period (7–365 days, default `90`) with a storage/import-time notice, stores `RETENTION_DAYS` per user `.conf`, and filters older log entries during stream import without affecting `DB_ONLY=1` language switches.
+- **APT/DPKG Lock Resilience:** Added `wait_for_apt_lock` and `DPkg::Lock::Timeout=120` in `install` so background system updates (`unattended-upgrades`) do not abort installation.
 </details>

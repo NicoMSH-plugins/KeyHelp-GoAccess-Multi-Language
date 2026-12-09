@@ -140,9 +140,11 @@ for CONF_FILE in "${CONF_FILES[@]}"; do
   EXCLUDE_DOMAINS=""
   HIDE_NAV_DOMAINS=""
   DEFAULT_LANG="de"
+  RETENTION_DAYS="90"
 
   # shellcheck disable=SC1090
   source "$CONF_FILE"
+  export RETENTION_DAYS="${RETENTION_DAYS:-90}"
 
   [[ -z "$KH_USER" ]] && continue
   OUT_DIR="${OUT_DIR:-/home/users/${KH_USER}/www/${STATS_DOMAIN}}"
@@ -709,7 +711,8 @@ ${INJECT_JS}
       err_snip=$(
         {
           python3 - "$dom" "${logs[@]}" <<'PYEOF'
-import gzip, os, sys, time
+import gzip, os, re, sys, time
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 dom_name = sys.argv[1] if len(sys.argv) > 1 else ""
 paths = list(reversed(sys.argv[2:]))
@@ -722,17 +725,103 @@ try:
 except OSError:
     tty = sys.stderr if sys.stderr.isatty() else None
 
+REQ_RE = re.compile(
+    r'(")(GET|POST|HEAD|PUT|DELETE|PATCH|OPTIONS|PROPFIND|MKCOL|MOVE|COPY|LOCK|UNLOCK)\s+([^"\s]+)(\s+HTTP/[^"]+)(")'
+)
+REF_RE = re.compile(
+    r'(")(https?://[^"\s]+\?[^"\s]+)(")'
+)
+NOISE_PARAMS = {
+    "sid", "phpsessid", "jsessionid", "aspsessionid",
+    "hilit", "view", "sd", "st", "sk",
+    "replytocom",
+    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id",
+    "fbclid", "gclid", "msclkid", "mc_cid", "mc_eid", "_gl", "_ga",
+}
+
+from datetime import datetime, timedelta, timezone
+
+RETENTION_DAYS_VAL = int(os.environ.get("RETENTION_DAYS", "90") or "90")
+CUTOFF_DT = datetime.now(timezone.utc) - timedelta(days=RETENTION_DAYS_VAL)
+MONTHS = {
+    "Jan": 1, "Feb": 2, "Mar": 3, "Apr": 4, "May": 5, "Jun": 6,
+    "Jul": 7, "Aug": 8, "Sep": 9, "Oct": 10, "Nov": 11, "Dec": 12,
+}
+DATE_RE = re.compile(r"\[(\d{2})/([A-Za-z]{3})/(\d{4}):(\d{2}):(\d{2}):(\d{2})(?:\s+([+-]\d{4}))?\]")
+
+def is_within_retention(raw_line: bytes) -> bool:
+    if RETENTION_DAYS_VAL <= 0:
+        return True
+    m = DATE_RE.search(raw_line.decode("latin-1", errors="ignore"))
+    if not m:
+        return True
+    day = int(m.group(1))
+    mon = MONTHS.get(m.group(2))
+    if not mon:
+        return True
+    yr, hr, mi, sec = int(m.group(3)), int(m.group(4)), int(m.group(5)), int(m.group(6))
+    tz_str = m.group(7)
+    tzinfo = timezone.utc
+    if tz_str and len(tz_str) == 5:
+        sign = 1 if tz_str[0] == "+" else -1
+        off_h = int(tz_str[1:3])
+        off_m = int(tz_str[3:5])
+        tzinfo = timezone(sign * timedelta(hours=off_h, minutes=off_m))
+    try:
+        dt = datetime(yr, mon, day, hr, mi, sec, tzinfo=tzinfo).astimezone(timezone.utc)
+        return dt >= CUTOFF_DT
+    except ValueError:
+        return True
+
+
+def canonical_url(url: str) -> str:
+    if "?" not in url:
+        return url
+    parts = urlsplit(url)
+    kept = [
+        (k, v)
+        for k, v in parse_qsl(parts.query, keep_blank_values=True)
+        if k.lower() not in NOISE_PARAMS and not k.lower().startswith("utm_")
+    ]
+    clean_query = urlencode(kept, doseq=True)
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, clean_query, parts.fragment))
+
+def normalize_line(raw_line: bytes) -> bytes:
+    if b"sid=" not in raw_line and b"PHPSESSID=" not in raw_line and b"?" not in raw_line:
+        return raw_line
+    text_line = raw_line.decode("utf-8", errors="surrogateescape")
+    def _repl(m):
+        prefix, method, target, suffix, quote = m.group(1), m.group(2), m.group(3), m.group(4), m.group(5)
+        return f"{prefix}{method} {canonical_url(target)}{suffix}{quote}"
+    def _repl_ref(m):
+        return f"{m.group(1)}{canonical_url(m.group(2))}{m.group(3)}"
+    updated = REQ_RE.sub(_repl, text_line)
+    updated = REF_RE.sub(_repl_ref, updated)
+    return updated.encode("utf-8", errors="surrogateescape")
+
 for p in paths:
     if not os.path.isfile(p) or os.path.getsize(p) == 0:
         continue
     opener = gzip.open if p.endswith(".gz") else open
     try:
         with opener(p, "rb") as f:
+            buf = b""
             while True:
                 chunk = f.read(1048576)
                 if not chunk:
+                    if buf and is_within_retention(buf):
+                        sys.stdout.buffer.write(normalize_line(buf))
+                        buf = b""
                     break
-                sys.stdout.buffer.write(chunk)
+                buf += chunk
+                lines = buf.splitlines(keepends=True)
+                if lines and not lines[-1].endswith(b"\n"):
+                    buf = lines.pop()
+                else:
+                    buf = b""
+                for ln in lines:
+                    if is_within_retention(ln):
+                        sys.stdout.buffer.write(normalize_line(ln))
                 if p.endswith(".gz"):
                     sent_raw = min(total, sent_raw + max(1, len(chunk) // 6))
                 else:

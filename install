@@ -310,6 +310,7 @@ else
   GA_TARGET_VER="1.12"
   echo -e "  ${C_DIM}$(tr_txt "Aktuell: ${GA_VER} -> Installiere GoAccess ${GA_TARGET_VER} mit GeoIP-Unterstuetzung..." "Current: ${GA_VER} -> Building GoAccess ${GA_TARGET_VER} with GeoIP support...")${C_RESET}"
   if dpkg-query -W -f='${Status}' goaccess 2>/dev/null | grep -q "install ok installed"; then
+    wait_for_apt_lock
     run_step_cmd "2/7" "Altes APT-Paket goaccess entfernen" apt-get purge -y -qq goaccess
   fi
   MISSING_PKGS=""
@@ -318,10 +319,26 @@ else
       MISSING_PKGS="$MISSING_PKGS $_pkg"
     fi
   done
+wait_for_apt_lock() {
+  command -v fuser >/dev/null 2>&1 || return 0
+  local waited=0 lock_pid="" lock_proc=""
+  while fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock >/dev/null 2>&1; do
+    if [[ "$waited" -eq 0 ]]; then
+      lock_pid=$(fuser /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock 2>/dev/null | awk '{print $1}')
+      lock_proc=$(ps -p "${lock_pid:-0}" -o comm= 2>/dev/null || echo "apt/dpkg")
+      warn "$(tr_txt "Paketverwaltung (apt/dpkg) ist gerade durch '${lock_proc}' gesperrt – warte auf Freigabe (max. 120s)..." "Package manager (apt/dpkg) is locked by '${lock_proc}' – waiting for release (max. 120s)...")"
+    fi
+    sleep 2
+    waited=$((waited + 2))
+    [[ "$waited" -ge 120 ]] && break
+  done
+}
+
   if [[ -n "$MISSING_PKGS" ]]; then
-    run_step_cmd "2/7" "apt-get update" apt-get update -qq
+    wait_for_apt_lock
+    run_step_cmd "2/7" "apt-get -o DPkg::Lock::Timeout=120 update" apt-get -o DPkg::Lock::Timeout=120 update -qq
     # shellcheck disable=SC2086
-    run_step_cmd "2/7" "Fehlende Build-Abhaengigkeiten installieren" apt-get install -y -qq $MISSING_PKGS
+    run_step_cmd "2/7" "Fehlende Build-Abhaengigkeiten installieren" apt-get -o DPkg::Lock::Timeout=120 install -y -qq $MISSING_PKGS
   else
     ok "$(tr_txt "Build-Abhaengigkeiten bereits vorhanden – uebersprungen." "Build dependencies already present - skipped.")"
   fi
@@ -596,6 +613,41 @@ ok "$(tr_txt "HTML-Reports erfolgreich erstellt." "HTML reports generated succes
 sleep 3
 clear
 
+step "$(tr_txt "Log-Aufbewahrung (Retention) festlegen..." "Configure log retention period...")"
+warn "$(tr_txt "Hinweis: Je mehr Tage du behaeltst, desto groesser werden Log-Dateien und Datenbank und desto laenger dauert der Import." "Note: The more days you keep, the larger your logs and database grow and the longer imports take.")"
+
+read_retention_days() {
+  local days_val days_confirm
+  while true; do
+    read -rp "$(tr_txt "Aufbewahrungsdauer in Tagen (7-365) [90]: " "Retention period in days (7-365) [90]: ")" days_val
+    days_val="${days_val:-90}"
+    if [[ "$days_val" =~ ^[0-9]+$ ]] && [[ "$days_val" -ge 7 ]] && [[ "$days_val" -le 365 ]]; then
+      read -rp "$(tr_txt "${days_val} Tage uebernehmen? [J/n]: " "Keep ${days_val} days? [Y/n]: ")" days_confirm
+      case "${days_confirm:-j}" in
+        n|N|no|No|nein|Nein) continue ;;
+        *)
+          printf '%s
+' "$days_val"
+          return 0
+          ;;
+      esac
+    fi
+    err "$(tr_txt "Bitte eine Zahl zwischen 7 und 365 eingeben." "Please enter a number between 7 and 365.")" >&2
+  done
+}
+
+RETENTION_DAYS=$(read_retention_days)
+for _cf in "${SCRIPT_DIR}"/*.conf; do
+  [[ -f "$_cf" ]] || continue
+  if grep -q '^RETENTION_DAYS=' "$_cf"; then
+    sed -i "s/^RETENTION_DAYS=.*/RETENTION_DAYS=${RETENTION_DAYS}/" "$_cf"
+  else
+    printf 'RETENTION_DAYS=%s
+' "$RETENTION_DAYS" >> "$_cf"
+  fi
+done
+ok "$(tr_txt "Log-Aufbewahrung auf ${RETENTION_DAYS} Tage gesetzt." "Log retention set to ${RETENTION_DAYS} days.")"
+
 step "$(tr_txt "[6/7] Cronjob fuer automatische Aktualisierung einrichten..." "[6/7] Setting up cronjob for automatic updates...")"
 CRON_CMD="/usr/local/bin/update-goaccess.sh >/dev/null 2>&1"
 EXISTING_CRON=$(crontab -l 2>/dev/null || true)
@@ -619,7 +671,7 @@ read_cron_line() {
           ;;
       esac
     fi
-    err "$(tr_txt "Bitte eine Zahl zwischen 30 und 60 eingeben (mind. 30 Minuten)." "Please enter a number between 30 and 60 (at least 30 minutes).")"
+    err "$(tr_txt "Bitte eine Zahl zwischen 30 und 60 eingeben (mind. 30 Minuten)." "Please enter a number between 30 and 60 (at least 30 minutes).")" >&2
   done
 }
 
