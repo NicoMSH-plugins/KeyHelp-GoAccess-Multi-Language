@@ -2,14 +2,14 @@
 
 A multi-language GoAccess web analytics dashboard and live language switcher for KeyHelp domains. It generates per-domain HTML reports with a searchable domain sidebar, persists GoAccess databases across runs, and switches report languages on the fly via a `systemd` path/service watcher (`goaccess-lang.path` / `goaccess-lang.service`) and a session/CSRF-protected PHP endpoint (`gen-lang.php`).
 
-<img width="1913" height="898" alt="Screenshot 2026-11-27 140616" src="https://github.com/user-attachments/assets/a79d2438-d39a-458d-a76d-ebd3627cecb2" />
+<img width="1913" height="898" alt="Screenshot 2026-11-27 140616" src="[https://github.com/user-attachments/assets/a79d2438-d39a-458d-a76d-ebd3627cecb2](https://github.com/user-attachments/assets/a79d2438-d39a-458d-a76d-ebd3627cecb2)" />
 
 > [!IMPORTANT]
 >
 > **Requirements**
 >
 > - **Server:** Debian/Ubuntu Linux server with `root` SSH access, `systemd`, `bash`, and `locale-gen`.
-> - **GoAccess:** `goaccess` installed on the system (see [Step 1](#step-1-install-goaccess-if-not-installed)).
+> - **GoAccess:** `goaccess` installed on the system (installed automatically by `./install` if missing).
 > - **KeyHelp:** A dedicated subdomain or domain in KeyHelp (e.g. `stats.example.com`) serving the generated HTML reports, plus `/var/lib/goaccess-db` added to PHP `open_basedir`.
 > - **Permissions:** Repository files under `/home/keyhelp/www/keyhelp/dashboard-layout` are automatically set to `keyhelp:keyhelp` at the start of `./install`.
 
@@ -102,7 +102,27 @@ Verify that the files are present:
 ls -la /home/keyhelp/www/keyhelp/dashboard-layout/goaccess
 ```
 
-### Step 4: Run the Installer
+### Step 4: Apache Alias for KeyHelp 26.3+ (`public/` DocumentRoot)
+
+Starting with KeyHelp 26.3, the panel uses `/home/keyhelp/www/keyhelp/public/` as its document root. If `/home/keyhelp/www/keyhelp/public` exists and `/dashboard-layout` is not already mapped in Apache, configure the alias (skipped automatically on older KeyHelp versions):
+
+```bash
+if [ -d "/home/keyhelp/www/keyhelp/public" ] && [ -d "/etc/apache2/conf-available" ]; then
+    cat <<'EOF' > /etc/apache2/conf-available/keyhelp-dashboard-layout.conf
+Alias /dashboard-layout /home/keyhelp/www/keyhelp/dashboard-layout
+
+<Directory /home/keyhelp/www/keyhelp/dashboard-layout>
+    Options -Indexes +FollowSymLinks
+    AllowOverride All
+    Require all granted
+</Directory>
+EOF
+    a2enconf keyhelp-dashboard-layout
+    apache2ctl configtest && systemctl reload apache2
+fi
+```
+
+### Step 5: Run the Installer
 
 Run `./install` as `root`. It sets directory ownership to `keyhelp:keyhelp` right at startup, guides you interactively through user/domain setup, domain filters, cron interval, and login credentials, and generates the initial reports:
 
@@ -124,7 +144,7 @@ The installer automatically:
 > [!NOTE]
 > **Supporting Multiple KeyHelp Users & Custom Document Root:** You can add additional users directly via the installer prompt when re-running `./install`. By default, `OUT_DIR` is `/home/users/<KH_USER>/www/<STATS_DOMAIN>` – if your subdomain in KeyHelp uses a custom document root path, update `OUT_DIR` in `<user>.conf` and run `./install` again.
 
-### Step 5: Verify Status & Generated Reports
+### Step 6: Verify Status & Generated Reports
 
 Check that `goaccess-lang.path`, the root cronjob, and the generated HTML reports are in place:
 
@@ -134,11 +154,11 @@ crontab -l | grep update-goaccess.sh
 ls -la /home/users/<KH_USER>/www/<STATS_DOMAIN>/*.html
 ```
 
-### Step 6: Open & Use GoAccess in the Browser
+### Step 7: Open & Use GoAccess in the Browser
 
 1. Make sure you have an active session in your **KeyHelp** panel (so your browser holds a valid KeyHelp session cookie for CSRF-protected language switching).
 2. Open your statistics subdomain in the browser by navigating directly to one of your generated domain reports:
-   `https://stats.example.com/<your-domain.tld>.html`
+   `[https://stats.example.com/](https://stats.example.com/)<your-domain.tld>.html`
 3. Use the **left sidebar** (`Domains (A–Z)`) and the search input (`Domain suchen...`) to switch between all analyzed domains.
 4. Use the **language dropdown** in the top-right corner of the sidebar to switch the report language. A progress ring overlay appears while `systemd` regenerates all reports in the selected language, and the page reloads automatically once finished. You can also open the update log anytime via **Log anzeigen**.
 
